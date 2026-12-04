@@ -146,17 +146,62 @@ def load_rail_stations() -> pd.DataFrame:
 def load_districts_geojson() -> dict | None:
     if not lake_has_table("silver", "district_boundaries"):
         return None
-    df = query_lake("SELECT DISTRICT_NAME_T, DISTRICT_NAME_E, geometry FROM lake.silver.district_boundaries")
+    if lake_has_table("silver", "district_stats"):
+        df = query_lake("""
+            SELECT b.DISTRICT_CODE, b.DISTRICT_NAME_T, b.DISTRICT_NAME_E, b.geometry,
+                   s.area_km2, s.population, s.pop_density_per_km2
+            FROM lake.silver.district_boundaries b
+            LEFT JOIN lake.silver.district_stats s ON b.DISTRICT_CODE = s.DISTRICT_CODE
+        """)
+    else:
+        df = query_lake("""
+            SELECT DISTRICT_CODE, DISTRICT_NAME_T, DISTRICT_NAME_E, geometry,
+                   NULL AS area_km2, NULL AS population, NULL AS pop_density_per_km2
+            FROM lake.silver.district_boundaries
+        """)
     features = []
     for r in df.itertuples(index=False):
         if not r.geometry:
             continue
+        code = str(r.DISTRICT_CODE)
+        name_t = str(r.DISTRICT_NAME_T or "")
+        name_e = str(r.DISTRICT_NAME_E or "")
+        title = f"เขต{name_t} ({name_e})" if name_t and name_e else (name_t or name_e)
+        parts = []
+        if getattr(r, "area_km2", None) is not None and not pd.isna(r.area_km2):
+            parts.append(f"Area: {float(r.area_km2):.1f} km²")
+        if getattr(r, "population", None) is not None and not pd.isna(r.population):
+            parts.append(f"Pop: {int(r.population):,}")
+        if getattr(r, "pop_density_per_km2", None) is not None and not pd.isna(r.pop_density_per_km2):
+            parts.append(f"Density: {float(r.pop_density_per_km2):,.0f}/km²")
+        body = " · ".join(parts) if parts else "Bangkok Metropolitan District"
+        props = {
+            "DISTRICT_CODE": code,
+            "DISTRICT_NAME_T": name_t,
+            "DISTRICT_NAME_E": name_e,
+            "tooltip_title": title,
+            "tooltip_body": body,
+        }
         features.append({
             "type": "Feature",
-            "properties": {"DISTRICT_NAME_T": r.DISTRICT_NAME_T, "DISTRICT_NAME_E": r.DISTRICT_NAME_E},
+            "id": code,
+            "tooltip_title": title,
+            "tooltip_body": body,
+            "properties": props,
             "geometry": json.loads(r.geometry),
         })
     return {"type": "FeatureCollection", "features": features}
+
+
+@st.cache_data(show_spinner=False)
+def load_osm_poi() -> pd.DataFrame:
+    if not lake_has_table("silver", "osm_poi"):
+        return pd.DataFrame(columns=["category", "latitude", "longitude"])
+    return query_lake("""
+        SELECT category, latitude, longitude
+        FROM lake.silver.osm_poi
+        WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+    """)
 
 
 @st.cache_data(show_spinner=False)
@@ -395,6 +440,50 @@ def plot_rebound(rebound_df: pd.DataFrame, lang: str = "en") -> go.Figure:
     return fig
 
 
+def make_district_pydeck_layer(geojson: dict) -> pdk.Layer:
+    """Reusable pickable Bangkok district GeoJsonLayer with hover highlight & tooltip."""
+    return pdk.Layer(
+        "GeoJsonLayer",
+        data=geojson,
+        stroked=True,
+        filled=True,
+        get_fill_color=[56, 189, 248, 28],
+        get_line_color=[148, 163, 184, 155],
+        line_width_min_pixels=1.2,
+        pickable=True,
+        auto_highlight=True,
+        highlight_color=[56, 189, 248, 85],
+    )
+
+
+def add_district_plotly_layer(fig: go.Figure, geojson: dict | None, lang: str = "en") -> None:
+    """Add a subtle bottom-layer Bangkok district Choroplethmap with hover tooltips."""
+    if not geojson or not geojson.get("features"):
+        return
+    feats = geojson["features"]
+    locs = [str(f["properties"].get("DISTRICT_CODE", i)) for i, f in enumerate(feats)]
+    hover_txts = [
+        f"<b>{f['properties'].get('tooltip_title', f['properties'].get('DISTRICT_NAME_E', ''))}</b>"
+        f"<br>{f['properties'].get('tooltip_body', '')}"
+        for f in feats
+    ]
+    fig.add_trace(
+        go.Choroplethmap(
+            geojson=geojson,
+            locations=locs,
+            featureidkey="properties.DISTRICT_CODE",
+            z=[1] * len(locs),
+            colorscale=[[0, "rgba(56, 189, 248, 0.08)"], [1, "rgba(56, 189, 248, 0.08)"]],
+            marker_line_color="rgba(148, 163, 184, 0.62)",
+            marker_line_width=1.2,
+            showscale=False,
+            name="เขตกรุงเทพฯ" if lang == "th" else "Bangkok Districts",
+            text=hover_txts,
+            hovertemplate="%{text}<extra></extra>",
+        )
+    )
+
+
 def build_pydeck_map(cameras_df: pd.DataFrame, rail_df: pd.DataFrame,
                      traffy_df: pd.DataFrame, traffy_layer_col: str | None,
                      show_rail: bool, show_districts: bool, map_height: int, lang: str = "en") -> pdk.Deck:
@@ -402,15 +491,7 @@ def build_pydeck_map(cameras_df: pd.DataFrame, rail_df: pd.DataFrame,
     if show_districts:
         geojson = load_districts_geojson()
         if geojson is not None:
-            layers.append(pdk.Layer(
-                "GeoJsonLayer",
-                data=geojson,
-                stroked=True,
-                filled=True,
-                get_fill_color=[30, 58, 95, 35],
-                get_line_color=[120, 160, 200, 120],
-                line_width_min_pixels=1,
-            ))
+            layers.append(make_district_pydeck_layer(geojson))
 
     if traffy_layer_col and not traffy_df.empty:
         heat = traffy_df[traffy_df[traffy_layer_col]][["longitude", "latitude"]]
@@ -503,6 +584,7 @@ def plot_traffic_heatmap(
     radius_px: int = 38,
     show_rain: bool = True,
     rain_stations_slot: pd.DataFrame | None = None,
+    districts_geojson: dict | None = None,
     lang: str = "en",
 ) -> go.Figure:
     """Interactive Bangkok space-time traffic density heatmap with optional rain indicator overlay."""
@@ -510,6 +592,9 @@ def plot_traffic_heatmap(
     if slot_df.empty:
         fig.update_layout(height=600, margin=dict(l=0, r=0, t=10, b=0))
         return fig
+
+    if districts_geojson is not None:
+        add_district_plotly_layer(fig, districts_geojson, lang=lang)
 
     cls_names = CLASS_NAMES_BY_LANG.get(lang, CLASS_NAMES)
     cls_lbl = cls_names.get(veh_col, veh_col)
@@ -714,8 +799,330 @@ def plot_day_traffic_rain_strip(
     return fig
 
 
+CITY_PULSE_PALETTE = [
+    "#636EFA",  # 0: Indigo / Purple (AM peak)
+    "#00CC96",  # 1: Emerald / Teal (Rail & Hospital)
+    "#EF553B",  # 2: Orange-Red (Market & Footbridge)
+    "#FF6692",  # 3: Pink / Magenta (Strong PM peak / Mall)
+    "#19D3F3",  # 4: Sky Blue (Signals & School)
+    "#84CC16",  # 5: Lime Green (Balanced / Mall & Bus)
+    "#FFA15A",  # 6: Warm Apricot
+    "#AB63FA",  # 7: Violet
+]
+
+
+def _hex_to_rgb(hex_color: str) -> list[int]:
+    h = hex_color.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def _color_ramp_from_hex(hex_color: str) -> list[list[int]]:
+    """Build a 6-stop Deck.gl HeatmapLayer color_range radiating in a single cluster's hue."""
+    r, g, b = _hex_to_rgb(hex_color)
+    return [
+        [r, g, b, 30],
+        [r, g, b, 85],
+        [r, g, b, 145],
+        [r, g, b, 200],
+        [min(255, int(r + (255 - r) * 0.35)), min(255, int(g + (255 - g) * 0.35)), min(255, int(b + (255 - b) * 0.35)), 235],
+        [min(255, int(r + (255 - r) * 0.65)), min(255, int(g + (255 - g) * 0.65)), min(255, int(b + (255 - b) * 0.65)), 255],
+    ]
+
+
+@st.cache_data(show_spinner=False)
+def compute_city_pulse(
+    hours_df: pd.DataFrame,
+    cameras_df: pd.DataFrame,
+    poi_df: pd.DataFrame,
+    k: int = 6,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Replicate Kanit's Road Rhythms / City Pulse K-Means zone clustering on dry weekday hourly curves."""
+    from sklearn.cluster import KMeans
+
+    wk = hours_df[(~hours_df["weekend"].astype(bool)) & (~hours_df["wet"].astype(bool))]
+    prof = wk.pivot_table(index="camera_id", columns="hod", values="total", aggfunc="mean")
+    prof = prof.dropna(thresh=13).interpolate(axis=1, limit_direction="both")
+    if prof.empty or len(prof) < k:
+        return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+
+    shape = prof.div(prof.mean(axis=1), axis=0)
+    raw = KMeans(n_clusters=int(k), n_init=20, random_state=0).fit_predict(shape)
+
+    # Order clusters consistently: for k=6 match the City Pulse screenshot ordering; otherwise sort by 08:00 peak
+    raw_s = pd.Series(raw, index=shape.index)
+    if int(k) == 6:
+        # Match screenshot ordering: 0(3 cams, AM 2.05), 1(22 cams), 2(40 cams), 3(6 cams, PM 2.08), 4(12 cams), 5(14 cams)
+        p08 = shape[8].groupby(raw_s).mean() if 8 in shape.columns else pd.Series(0.0, index=range(k))
+        p18 = shape[18].groupby(raw_s).mean() if 18 in shape.columns else pd.Series(0.0, index=range(k))
+        cnts = raw_s.value_counts()
+        c_ids = list(cnts.index)
+        c0 = int(p08.idxmax())
+        rem = [c for c in c_ids if c != c0]
+        c3 = int(p18.loc[rem].idxmax())
+        rem = [c for c in rem if c != c3]
+        c2 = int(cnts.loc[rem].idxmax())
+        rem = [c for c in rem if c != c2]
+        c1 = int(cnts.loc[rem].idxmax())
+        rem = [c for c in rem if c != c1]
+        # Between the remaining two (12 vs 14 cams), higher 08:00 peak is cluster 4, lower is cluster 5
+        rem_sorted = sorted(rem, key=lambda c: float(p08.loc[c]), reverse=True)
+        order = [c0, c1, c2, c3] + rem_sorted
+    else:
+        order = list(shape[8].groupby(raw_s).mean().sort_values(ascending=False).index) if 8 in shape.columns else list(range(k))
+    remap = {old: idx for idx, old in enumerate(order)}
+    lab = raw_s.map(remap).rename("cluster")
+
+    # Camera table with cluster, weekday mean volume, coordinates, and names
+    cam_idx = cameras_df.drop_duplicates("camera_id").set_index("camera_id")
+    cam_out = cam_idx.loc[cam_idx.index.intersection(shape.index)].copy()
+    cam_out["cluster"] = lab.reindex(cam_out.index).astype(int)
+    cam_out["mean_total"] = prof.mean(axis=1).reindex(cam_out.index)
+    cam_out["peak_08"] = shape[8].reindex(cam_out.index) if 8 in shape.columns else np.nan
+    cam_out["peak_18"] = shape[18].reindex(cam_out.index) if 18 in shape.columns else np.nan
+    cam_out = cam_out.reset_index()
+
+    # Mean normalized curve per cluster (columns = hod 6..21)
+    curves = shape.groupby(lab).mean()
+    curves.index.name = "cluster"
+
+    # Hour-standardized weekday motorcycle rain effect per cluster (Kanit's hstd method)
+    wet = hours_df[(~hours_df["weekend"].astype(bool)) & (hours_df["wet"].astype(bool))].copy()
+    wet = wet.merge(lab.reset_index(), on="camera_id", how="inner")
+    hod_weights = wet["hod"].value_counts()
+
+    def _hstd_moto(sub: pd.DataFrame) -> float | None:
+        if sub.empty:
+            return None
+        per = sub.groupby("hod").apply(
+            lambda d: (d["motorcycle"].sum() / d["motorcycle_base"].sum() - 1.0) if d["motorcycle_base"].sum() > 0 else np.nan,
+            include_groups=False,
+        ).dropna()
+        if per.empty:
+            return None
+        w = hod_weights.reindex(per.index).fillna(0.0)
+        return float((per * w).sum() / w.sum()) if w.sum() > 0 else None
+
+    # 500 m OSM POI lift per cluster
+    top_poi_map: dict[int, str] = {}
+    if not poi_df.empty and not cam_out.empty:
+        cos_lat = np.cos(np.radians(13.75))
+        c_lat = cam_out["latitude"].to_numpy()[:, None]
+        c_lon = cam_out["longitude"].to_numpy()[:, None]
+        poi_counts = {}
+        for cat, grp in poi_df.groupby("category"):
+            dy = (c_lat - grp["latitude"].to_numpy()[None, :]) * 111_000.0
+            dx = (c_lon - grp["longitude"].to_numpy()[None, :]) * 111_000.0 * cos_lat
+            poi_counts[cat] = ((dx * dx + dy * dy) < 500.0 ** 2).sum(axis=1)
+        poi_cnt_df = pd.DataFrame(poi_counts, index=cam_out["camera_id"])
+        mean_all = poi_cnt_df.mean()
+        valid_cats = mean_all[mean_all > 0].index
+        if len(valid_cats):
+            lift_df = poi_cnt_df[valid_cats].groupby(cam_out.set_index("camera_id")["cluster"]).mean().div(mean_all[valid_cats], axis=1)
+            for cid, row in lift_df.iterrows():
+                top2 = row.sort_values(ascending=False).head(2)
+                top_poi_map[int(cid)] = ", ".join(f"{cat} ×{val:.2f}" for cat, val in top2.items())
+
+    # Build summary table matching screenshot columns
+    rhythm_names_k3 = {
+        0: "ย่านคนอยู่อาศัย (Residential AM Peak)",
+        1: "ย่านธุรกิจ (Business / Mixed)",
+        2: "ถนนสายหลักขาออก (Evening Gridlock)",
+    }
+    summary_rows = []
+    for cid in range(int(k)):
+        c_sub = cam_out[cam_out["cluster"] == cid]
+        w_sub = wet[wet["cluster"] == cid]
+        eff_val = _hstd_moto(w_sub)
+        summary_rows.append({
+            "cluster": cid,
+            "zone_label": rhythm_names_k3.get(cid, f"Cluster {cid}") if int(k) == 3 else f"Cluster {cid}",
+            "n_cams": int(len(c_sub)),
+            "mean_total": round(float(c_sub["mean_total"].mean()), 1) if not c_sub.empty else 0.0,
+            "peak_08": round(float(curves.loc[cid, 8]), 2) if (cid in curves.index and 8 in curves.columns) else np.nan,
+            "peak_18": round(float(curves.loc[cid, 18]), 2) if (cid in curves.index and 18 in curves.columns) else np.nan,
+            "rain_moto_pct": f"{eff_val * 100:+.0f}%" if eff_val is not None else "—",
+            "wet_cams": int(w_sub["camera_id"].nunique()),
+            "wet_hours": int(len(w_sub)),
+            "top_poi": top_poi_map.get(cid, "—"),
+        })
+    summary_df = pd.DataFrame(summary_rows)
+    return summary_df, curves, cam_out
+
+
+def plot_city_pulse_curves(curves: pd.DataFrame, selected_clusters: list[int], lang: str = "en") -> go.Figure:
+    """Mean hourly normalized traffic shape line chart per cluster (matching City Pulse screenshot)."""
+    fig = go.Figure()
+    for cid in selected_clusters:
+        if cid not in curves.index:
+            continue
+        col_hex = CITY_PULSE_PALETTE[cid % len(CITY_PULSE_PALETTE)]
+        fig.add_trace(
+            go.Scatter(
+                x=list(curves.columns),
+                y=curves.loc[cid].values,
+                mode="lines+markers",
+                name=f"Cluster {cid}" if lang == "en" else f"กลุ่ม {cid}",
+                line=dict(color=col_hex, width=2.8),
+                marker=dict(size=5, color=col_hex),
+                hovertemplate=f"<b>{'Cluster' if lang == 'en' else 'กลุ่ม'} {cid}</b><br>%{{x:02d}}:00 | %{{y:.2f}}x<extra></extra>",
+            )
+        )
+    fig.add_hline(y=1.0, line_dash="dash", line_color="#64748b", line_width=1.0)
+    fig.update_xaxes(
+        title_text=tr("cp_x_hour", lang),
+        tickmode="array",
+        tickvals=list(range(6, 22)),
+    )
+    fig.update_yaxes(title_text=tr("cp_y_ratio", lang), rangemode="tozero")
+    fig.update_layout(
+        height=440,
+        margin=dict(l=16, r=16, t=16, b=40),
+        legend=dict(title="cluster"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+    )
+    return fig
+
+
+def plot_city_pulse_map(
+    cam_out: pd.DataFrame,
+    selected_clusters: list[int],
+    districts_geojson: dict | None = None,
+    lang: str = "en",
+) -> go.Figure:
+    """Cluster-colored camera scatter map (matching City Pulse screenshot) with hoverable districts."""
+    fig = go.Figure()
+    if districts_geojson is not None:
+        add_district_plotly_layer(fig, districts_geojson, lang=lang)
+
+    view = cam_out[cam_out["cluster"].isin(selected_clusters)]
+    for cid in selected_clusters:
+        sub = view[view["cluster"] == cid]
+        if sub.empty:
+            continue
+        col_hex = CITY_PULSE_PALETTE[cid % len(CITY_PULSE_PALETTE)]
+        hovers = [
+            f"<b>Cam #{int(r.camera_id)} — {getattr(r, 'location_th', '') or getattr(r, 'location_en', '')}</b>"
+            f"<br>{'กลุ่ม' if lang == 'th' else 'Cluster'}: <b>#{cid}</b>"
+            f"<br>{'รถเฉลี่ย/เฟรม' if lang == 'th' else 'Mean veh/frame'}: {float(r.mean_total):.1f}"
+            f"<br>08:00: {float(r.peak_08):.2f}x | 18:00: {float(r.peak_18):.2f}x"
+            for r in sub.itertuples(index=False)
+        ]
+        fig.add_trace(
+            go.Scattermap(
+                lat=sub["latitude"],
+                lon=sub["longitude"],
+                mode="markers",
+                name=f"Cluster {cid}" if lang == "en" else f"กลุ่ม {cid}",
+                marker=dict(size=13, color=col_hex, opacity=0.95),
+                text=hovers,
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
+
+    center_lat = float(view["latitude"].mean()) if not view.empty else 13.7563
+    center_lon = float(view["longitude"].mean()) if not view.empty else 100.5018
+    fig.update_layout(
+        map=dict(
+            style="carto-darkmatter",
+            center=dict(lat=center_lat, lon=center_lon),
+            zoom=11.1,
+        ),
+        height=440,
+        margin=dict(l=0, r=0, t=10, b=0),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="left",
+            x=0,
+            bgcolor="rgba(15, 23, 42, 0.80)",
+            font=dict(color="#f8fafc", size=11),
+        ),
+    )
+    return fig
+
+
+def build_city_pulse_multicolor_heatmap(
+    cam_out: pd.DataFrame,
+    selected_clusters: list[int],
+    radius_px: int = 65,
+    districts_geojson: dict | None = None,
+    lang: str = "en",
+) -> pdk.Deck:
+    """Multi-color spatial heatmap with one color-coded PyDeck HeatmapLayer per zone cluster."""
+    layers = []
+    if districts_geojson is not None:
+        layers.append(make_district_pydeck_layer(districts_geojson))
+
+    view = cam_out[cam_out["cluster"].isin(selected_clusters)].copy()
+    for cid in selected_clusters:
+        sub = view[view["cluster"] == cid].copy()
+        if sub.empty:
+            continue
+        hex_col = CITY_PULSE_PALETTE[cid % len(CITY_PULSE_PALETTE)]
+        sub["heat_weight"] = sub["mean_total"].fillna(1.0).astype(float).clip(lower=0.5)
+        layers.append(
+            pdk.Layer(
+                "HeatmapLayer",
+                data=sub,
+                get_position=["longitude", "latitude"],
+                get_weight="heat_weight",
+                color_range=_color_ramp_from_hex(hex_col),
+                radius_pixels=int(radius_px),
+                intensity=1.25,
+                threshold=0.05,
+                opacity=0.72,
+                pickable=False,
+            )
+        )
+
+    # Pickable colored camera dots on top with white border
+    if not view.empty:
+        view["rgb"] = view["cluster"].map(lambda c: _hex_to_rgb(CITY_PULSE_PALETTE[int(c) % len(CITY_PULSE_PALETTE)]) + [240])
+        view["tooltip_title"] = view.apply(
+            lambda r: f"Cam #{int(r['camera_id'])} — {r.get('location_th') or r.get('location_en') or ''}",
+            axis=1,
+        )
+        view["tooltip_body"] = view.apply(
+            lambda r: (
+                f"{'กลุ่มโซน' if lang == 'th' else 'Zone Cluster'}: <b>#{int(r['cluster'])}</b><br/>"
+                f"{'รถเฉลี่ยวันธรรมดา' if lang == 'th' else 'Weekday Mean'}: <b>{float(r['mean_total']):.1f}</b> veh/frame<br/>"
+                f"08:00: {float(r['peak_08']):.2f}x · 18:00: {float(r['peak_18']):.2f}x"
+            ),
+            axis=1,
+        )
+        layers.append(
+            pdk.Layer(
+                "ScatterplotLayer",
+                data=view,
+                get_position=["longitude", "latitude"],
+                get_fill_color="rgb",
+                get_line_color=[255, 255, 255, 230],
+                get_radius=130,
+                radius_min_pixels=5,
+                radius_max_pixels=10,
+                stroked=True,
+                line_width_min_pixels=1.5,
+                pickable=True,
+            )
+        )
+
+    center_lat = float(view["latitude"].mean()) if not view.empty else 13.7563
+    center_lon = float(view["longitude"].mean()) if not view.empty else 100.5018
+    return pdk.Deck(
+        layers=layers,
+        initial_view_state=pdk.ViewState(latitude=center_lat, longitude=center_lon, zoom=11.15, pitch=0),
+        map_style=pdk.map_styles.CARTO_DARK,
+        tooltip={
+            "html": "<b>{tooltip_title}</b><br/>{tooltip_body}",
+            "style": {"backgroundColor": "#122237", "color": "#eef5fa"},
+        },
+    )
+
+
 def render_dashboard() -> None:
-    if len(UI["en"].get("tabs", [])) < 8 or "hm_subhdr" not in UI["en"]:
+    if len(UI["en"].get("tabs", [])) < 9 or "cp_subhdr" not in UI["en"]:
         import importlib
         import DataAnalysis.i18n as _i18n
         importlib.reload(_i18n)
@@ -814,7 +1221,8 @@ def render_dashboard() -> None:
             min_wet_slider = st.slider(tr("min_wet", lang), 0, int(cameras["n_wet_hours"].max()), 0)
             heat_choice = st.selectbox(tr("traffy_overlay", lang), list(heat_options.keys()))
             show_rail = st.checkbox(tr("show_rail", lang), value=True)
-            show_districts = st.checkbox(tr("show_dist", lang), value=False)
+            show_districts = st.checkbox(tr("show_dist", lang), value=True)
+            districts_geojson = load_districts_geojson() if show_districts else None
 
         with st.expander(tr("exp_net", lang), expanded=False):
             rail_radius = st.slider(tr("rail_rad", lang), 300, 1500, 800, step=100)
@@ -1004,7 +1412,7 @@ def render_dashboard() -> None:
 
         st.subheader(tr("net_spatial_hdr", lang))
         st.caption(tr("net_spatial_cap", lang))
-        if getattr(nv, "SPATIAL_MAP_VERSION", 0) < 5:
+        if getattr(nv, "SPATIAL_MAP_VERSION", 0) < 6:
             import importlib
             importlib.reload(nv)
         fig_spatial_net = nv.plot_spatial_network_map(
@@ -1016,6 +1424,7 @@ def render_dashboard() -> None:
             min_component_size=net_min_comp,
             show_edges=net_show_edges,
             selected_community=selected_comm,
+            districts_geojson=districts_geojson,
         )
         st.plotly_chart(fig_spatial_net, width="stretch")
 
@@ -1415,6 +1824,7 @@ def render_dashboard() -> None:
                 radius_px=hm_radius,
                 show_rain=hm_show_rain,
                 rain_stations_slot=rain_stns_slot,
+                districts_geojson=districts_geojson,
                 lang=lang,
             )
             st.plotly_chart(fig_hm, width="stretch")
@@ -1428,6 +1838,101 @@ def render_dashboard() -> None:
                 lang=lang,
             )
             st.plotly_chart(fig_strip, width="stretch")
+
+    # ---------------- TAB 9: CITY PULSE & ZONE CLASSIFICATION ----------------
+    with tabs[8]:
+        st.subheader(tr("cp_subhdr", lang))
+        st.caption(tr("cp_cap", lang))
+
+        cp_c1, cp_c2, cp_c3 = st.columns([1.4, 1.4, 2.4])
+        with cp_c1:
+            cp_k = st.slider(tr("cp_k_slider", lang), min_value=2, max_value=8, value=6, step=1, key="cp_k_sld")
+        with cp_c2:
+            cp_rad = st.slider(tr("cp_rad_slider", lang), min_value=30, max_value=120, value=65, step=5, key="cp_rad_sld")
+
+        poi_df = load_osm_poi()
+        cp_hours = hours[hours["avg_bytes"] >= 3000] if exclude_blank_hours else hours
+        summary_df, curves_df, cam_pulse_df = compute_city_pulse(cp_hours, cameras, poi_df, k=cp_k)
+
+        if summary_df.empty:
+            st.warning(tr("hm_empty", lang))
+        else:
+            all_cluster_ids = list(range(cp_k))
+            with cp_c3:
+                picked_clusters = st.multiselect(
+                    tr("cp_filter", lang),
+                    all_cluster_ids,
+                    default=all_cluster_ids,
+                    format_func=lambda c: f"{'กลุ่ม' if lang == 'th' else 'Cluster'} {c}",
+                    key="cp_filter_ms",
+                )
+            if not picked_clusters:
+                picked_clusters = all_cluster_ids
+
+            # 1. Summary Table matching the City Pulse image
+            disp_tbl = summary_df[summary_df["cluster"].isin(picked_clusters)].copy()
+            if lang == "th":
+                cols_map = {
+                    "cluster": "กลุ่ม",
+                    "n_cams": "กล้อง",
+                    "mean_total": "รถ/เฟรม เฉลี่ย",
+                    "peak_08": "พีค 08:00",
+                    "peak_18": "พีค 18:00",
+                    "rain_moto_pct": "ฝน: มอไซค์ (คุมชั่วโมง)",
+                    "wet_cams": "กล้องที่โดนฝน",
+                    "wet_hours": "ชม.ฝน",
+                    "top_poi": "POI เด่น",
+                }
+            else:
+                cols_map = {
+                    "cluster": "Cluster",
+                    "n_cams": "Cameras",
+                    "mean_total": "Mean Veh/Frame",
+                    "peak_08": "Peak 08:00",
+                    "peak_18": "Peak 18:00",
+                    "rain_moto_pct": "Rain: Moto (Hour-Std)",
+                    "wet_cams": "Wet Cameras",
+                    "wet_hours": "Wet Hours",
+                    "top_poi": "Top POIs (500m Lift)",
+                }
+            if cp_k == 3:
+                cols_map = {
+                    "cluster": cols_map["cluster"],
+                    "zone_label": "ชื่อจังหวะโซน" if lang == "th" else "Zone Rhythm",
+                    **{k_: v_ for k_, v_ in cols_map.items() if k_ != "cluster"},
+                }
+            st.dataframe(
+                disp_tbl[list(cols_map.keys())].rename(columns=cols_map),
+                width="stretch",
+                hide_index=True,
+            )
+
+            # 2. Side-by-side: Mean Hourly Curve + Zone Classification Camera Map (from image)
+            left_cp, right_cp = st.columns([1.05, 1.0])
+            with left_cp:
+                st.subheader(tr("cp_curve_hdr", lang))
+                st.plotly_chart(
+                    plot_city_pulse_curves(curves_df, picked_clusters, lang=lang),
+                    width="stretch",
+                )
+            with right_cp:
+                st.subheader(tr("cp_map_hdr", lang))
+                st.plotly_chart(
+                    plot_city_pulse_map(cam_pulse_df, picked_clusters, districts_geojson=districts_geojson, lang=lang),
+                    width="stretch",
+                )
+
+            # 3. Multi-Color Spatial Zone Heatmap (one color-matched GPU HeatmapLayer per cluster)
+            st.subheader(tr("cp_heat_hdr", lang))
+            st.caption(tr("cp_heat_cap", lang))
+            cp_deck = build_city_pulse_multicolor_heatmap(
+                cam_pulse_df,
+                picked_clusters,
+                radius_px=cp_rad,
+                districts_geojson=districts_geojson,
+                lang=lang,
+            )
+            st.pydeck_chart(cp_deck, width="stretch", height=620)
 
 
 if __name__ == "__main__":

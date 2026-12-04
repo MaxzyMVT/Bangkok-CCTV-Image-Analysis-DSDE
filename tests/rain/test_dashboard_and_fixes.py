@@ -85,15 +85,17 @@ class DashboardAppTests(unittest.TestCase):
         at.run()
         self.assertFalse(list(at.exception), msg=f"Unexpected exceptions: {list(at.exception)}")
         self.assertFalse(list(at.error), msg=f"Unexpected errors: {list(at.error)}")
-        self.assertEqual(len(at.tabs), 8)
+        self.assertEqual(len(at.tabs), 9)
         self.assertEqual(at.tabs[0].label, "Overview & Timing")
         self.assertEqual(at.tabs[7].label, "Traffic Heatmap (Space-Time)")
+        self.assertEqual(at.tabs[8].label, "City Pulse & Zone Classification")
 
         at.button(key="lang_toggle_btn").click().run()
         self.assertFalse(list(at.exception), msg=f"Unexpected Thai exceptions: {list(at.exception)}")
         self.assertFalse(list(at.error), msg=f"Unexpected Thai errors: {list(at.error)}")
         self.assertEqual(at.tabs[0].label, "ภาพรวมและช่วงเวลา")
         self.assertEqual(at.tabs[7].label, "แผนที่ความร้อนจราจร (เวลา-พื้นที่)")
+        self.assertEqual(at.tabs[8].label, "จัดกลุ่มโซนเมือง (City Pulse)")
         self.assertIn("ระบบวิเคราะห์สภาพจราจร", at.title[0].value)
 
         at.button(key="lang_toggle_btn").click().run()
