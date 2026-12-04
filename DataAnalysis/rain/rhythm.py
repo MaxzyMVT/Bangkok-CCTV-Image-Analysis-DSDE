@@ -61,48 +61,56 @@ ax.set_title("จังหวะของถนน บนแผนที่", lo
 ax.legend(loc="lower left", fontsize=9, frameon=True)
 fig.tight_layout(); fig.savefig(OUT / "rhythm_map.png", dpi=160); plt.close(fig)
 
-# 3. rain effect per rhythm x day type (motorcycles and cars, hour-standardised, bootstrap by camera)
-# In this week weekday rain fell only 16-20h and weekend rain 12-17h, so the two columns also differ in time of day.
+# 3. rain effect per rhythm x time of rain (motorcycles and cars, hour-standardised, bootstrap by camera)
+# This week rain fell 12-15h only on the weekend and 18-20h only on weekdays; 16-17h has both, in daylight,
+# so 16-17h is the clean column. 18-20h is mostly after sunset, where motorcycles are undercounted (night_check.py).
 def hstd(d, cls, W):
-    per = d.groupby("hod").apply(lambda x: x[cls].sum() / x[cls + "_base"].sum() - 1, include_groups=False)
-    w = W.reindex(per.index)
+    s = d.groupby("hod")[[cls, cls + "_base"]].sum()
+    per = s[cls] / s[cls + "_base"] - 1; w = W.reindex(per.index)
     return (per * w).sum() / w.sum()
 DAYS = {False: "วันธรรมดา", True: "วันหยุด"}
+BANDS = {"12-15": (12, 15), "16-17": (16, 17), "18-20": (18, 20)}
+wet_all = ch[ch.wet].join(lab.rename("cl"), on="camera_id").dropna(subset=["cl"])
+cells = [(b, None, wet_all[wet_all.hod.between(*h)]) for b, h in BANDS.items()]
+cells += [("16-17", DAYS[d], g) for d, g in wet_all[wet_all.hod.between(16, 17)].groupby("weekend")]  # day-type check
 rng = np.random.default_rng(0); rows = []
-for day, wet in ch[ch.wet].join(lab.rename("cl"), on="camera_id").dropna(subset=["cl"]).groupby("weekend"):
+for band, day, wet in cells:
     W = wet.hod.value_counts()
-    window = f"{wet.hod.min():02d}-{wet.hod.max():02d}"
+    days = "+".join(DAYS[d] for d in sorted(wet.weekend.unique()))  # which day types this cell really holds
     for k in range(3):
         g = wet[wet.cl == k]; parts = {i: d for i, d in g.groupby("camera_id")}
-        for cls in ("motorcycle", "car"):
+        for cls in ("motorcycle", "car") if day is None else ("motorcycle",):
             bs = [hstd(pd.concat([parts[i] for i in rng.choice(list(parts), len(parts))]), cls, W) for _ in range(2000)]
-            rows.append((NAMES[k], DAYS[day], window, cls, hstd(g, cls, W), *np.percentile(bs, [2.5, 97.5]),
+            rows.append((NAMES[k], band, day or "all", days, cls, hstd(g, cls, W), *np.percentile(bs, [2.5, 97.5]),
                          len(parts), len(g), g.hour_ts.nunique()))
-r = pd.DataFrame(rows, columns=["rhythm", "day", "rain_hours", "cls", "e", "lo", "hi", "cams", "cam_hours", "clock_hours"])
+r = pd.DataFrame(rows, columns=["rhythm", "band", "day", "days_in_cell", "cls", "e", "lo", "hi", "cams", "cam_hours", "clock_hours"])
 print(r.round(3).to_string(index=False))
 r.to_csv(TAB / "rhythm_rain.csv", index=False)
-fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
+p = r[r.day == "all"]
+assert set(p[p.band == "12-15"].days_in_cell) == {"วันหยุด"} and set(p[p.band == "18-20"].days_in_cell) == {"วันธรรมดา"}
+LABEL = {"12-15": "12-15 น.\n(ฝนวันหยุด)", "16-17": "16-17 น.\n(ทั้งสองแบบ · ยังสว่าง)", "18-20": "18-20 น.\n(ฝนวันธรรมดา · มืด)"}
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.4))
 for ax, cls, name in zip(axes, ("motorcycle", "car"), ("มอไซค์", "รถยนต์")):
-    s = r[r.cls == cls]
-    E = s.pivot(index="rhythm", columns="day", values="e").loc[NAMES, list(DAYS.values())]
+    s = p[p.cls == cls]
+    E = s.pivot(index="rhythm", columns="band", values="e").loc[NAMES, list(BANDS)]
     ax.imshow(E.values * 100, cmap="RdBu", vmin=-50, vmax=50, aspect="auto")
     for i, rh in enumerate(NAMES):
-        for j, dy in enumerate(DAYS.values()):
-            x = s[(s.rhythm == rh) & (s.day == dy)].iloc[0]
+        for j, band in enumerate(BANDS):
+            x = s[(s.rhythm == rh) & (s.band == band)].iloc[0]
             weak = x.lo < 0 < x.hi  # CI crosses zero: grey it out
             if weak:
                 ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, color="white", alpha=0.65, hatch="///", ec="#bbb"))
             ink = "#999" if weak else "white" if abs(x.e) > 0.35 else "black"  # white on the darkest cells
-            ax.text(j, i - 0.12, f"{x.e:+.0%}", ha="center", va="center", fontsize=16, weight="bold", color=ink)
-            ax.text(j, i + 0.22, f"({x.lo:+.0%}..{x.hi:+.0%}) · {x.cams} กล้อง", ha="center", va="center", fontsize=7.5,
+            ax.text(j, i - 0.12, f"{x.e:+.0%}", ha="center", va="center", fontsize=15, weight="bold", color=ink)
+            ax.text(j, i + 0.22, f"({x.lo:+.0%}..{x.hi:+.0%}) · {x.cams} กล้อง", ha="center", va="center", fontsize=7,
                     color="#444" if ink != "white" else "white")
-    win = s.drop_duplicates("day").set_index("day").rain_hours
-    ax.set_xticks(range(2), [f"{d}\nฝนช่วง {win[d]} น." for d in DAYS.values()])
+    ax.add_patch(plt.Rectangle((0.5, -0.5), 1, 3, fill=False, ec="black", lw=2.5))  # the clean comparison
+    ax.set_xticks(range(3), [LABEL[b] for b in BANDS], fontsize=8.5)
     ax.set_yticks(range(3), NAMES if cls == "motorcycle" else [""] * 3)
     ax.set_title(name, fontsize=13, loc="left")
-fig.suptitle("ฝนตก: รถในภาพเปลี่ยนไปเท่าไหร่ เทียบชั่วโมงเดียวกันวันไม่มีฝน", x=0.01, ha="left", fontsize=13)
-fig.text(0.01, 0.01, "ช่องลายขีด = CI 95% คร่อม 0 · ฝนวันธรรมดาตกช่วงเย็น ฝนวันหยุดตกช่วงบ่าย จึงแยกไม่ได้ว่าต่างเพราะวันหรือเพราะเวลา",
-         fontsize=8, color="#555")
+fig.suptitle("ฝนตก: รถในภาพเปลี่ยนไปเท่าไหร่ เทียบชั่วโมงเดียวกันวันไม่มีฝน แยกตามช่วงที่ฝนตก", x=0.01, ha="left", fontsize=13)
+fig.text(0.01, 0.01, "กรอบดำ = ช่วงที่เทียบได้สะอาดที่สุด (มีฝนทั้งวันธรรมดาและวันหยุด ยังสว่าง) · ช่องลายขีด = CI 95% คร่อม 0 · "
+         "18-20 น. ส่วนใหญ่หลังพระอาทิตย์ตก โมเดลนับมอไซค์ได้ต่ำกว่าจริง", fontsize=7.5, color="#555")
 fig.tight_layout(rect=(0, 0.04, 1, 0.95)); fig.savefig(OUT / "rhythm_rain.png", dpi=160); plt.close(fig)
 
 # 4. POI lift
