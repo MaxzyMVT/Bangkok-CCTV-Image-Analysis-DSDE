@@ -7,8 +7,12 @@ Run with:
 from __future__ import annotations
 
 import json
+import os
 import sys
+import warnings
 from pathlib import Path
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import numpy as np
 import pandas as pd
@@ -846,7 +850,9 @@ def compute_city_pulse(
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
 
     shape = prof.div(prof.mean(axis=1), axis=0)
-    raw = KMeans(n_clusters=int(k), n_init=20, random_state=0).fit_predict(shape)
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="KMeans is known to have a memory leak")
+        raw = KMeans(n_clusters=int(k), n_init=20, random_state=0).fit_predict(shape)
 
     # Order clusters consistently: for k=6 match the City Pulse screenshot ordering; otherwise sort by 08:00 peak
     raw_s = pd.Series(raw, index=shape.index)
