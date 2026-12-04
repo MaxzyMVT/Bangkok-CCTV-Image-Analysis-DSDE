@@ -61,34 +61,49 @@ ax.set_title("จังหวะของถนน บนแผนที่", lo
 ax.legend(loc="lower left", fontsize=9, frameon=True)
 fig.tight_layout(); fig.savefig(OUT / "rhythm_map.png", dpi=160); plt.close(fig)
 
-# 3. rain effect per rhythm (weekday, motorcycles, hour-standardised, bootstrap by camera)
-wet = ch[~ch.weekend & ch.wet].join(lab.rename("cl"), on="camera_id").dropna(subset=["cl"])
-W = wet.hod.value_counts()
-eff = lambda d: d.motorcycle.sum() / d.motorcycle_base.sum() - 1
-def hstd(d):
-    per = d.groupby("hod").apply(eff, include_groups=False); w = W.reindex(per.index)
+# 3. rain effect per rhythm x day type (motorcycles and cars, hour-standardised, bootstrap by camera)
+# In this week weekday rain fell only 16-20h and weekend rain 12-17h, so the two columns also differ in time of day.
+def hstd(d, cls, W):
+    per = d.groupby("hod").apply(lambda x: x[cls].sum() / x[cls + "_base"].sum() - 1, include_groups=False)
+    w = W.reindex(per.index)
     return (per * w).sum() / w.sum()
+DAYS = {False: "วันธรรมดา", True: "วันหยุด"}
 rng = np.random.default_rng(0); rows = []
-for k in range(3):
-    g = wet[wet.cl == k]; parts = {i: d for i, d in g.groupby("camera_id")}
-    bs = [hstd(pd.concat([parts[i] for i in rng.choice(list(parts), len(parts))])) for _ in range(2000)]
-    rows.append((hstd(g), *np.percentile(bs, [2.5, 97.5]), len(parts), len(g)))
-r = pd.DataFrame(rows, columns=["e", "lo", "hi", "cams", "hours"])
-print(r.round(3))
-r.assign(rhythm=NAMES).to_csv(TAB / "rhythm_rain.csv", index=False)
-fig, ax = plt.subplots(figsize=(7.5, 4.2))
-x = np.arange(3)
-ax.bar(x, r.e * 100, color=COL, yerr=[(r.e - r.lo) * 100, (r.hi - r.e) * 100], capsize=5, width=0.6)
-for i, row in r.iterrows():
-    ax.text(i, row.e * 100 / 2, f"{row.e:+.0%}", ha="center", va="center", color="white", fontsize=15, weight="bold")
-    ax.text(i, 4, f"{int(row.cams)} กล้อง · {int(row.hours)} ชม.ฝน", ha="center", fontsize=8, color="#555")
-ax.axhline(0, color="black", lw=0.8)
-ax.set_xticks(x, NAMES); ax.set_ylim(-65, 10)
-ax.set_ylabel("มอไซค์ เทียบชั่วโมงเดียวกันวันไม่มีฝน (%)")
-ax.set_title("ฝนตก (วันธรรมดา): มอไซค์หายไปเท่าไหร่ ในแต่ละจังหวะ", loc="left", fontsize=13)
-ax.text(0, -63, "เส้นดำ = ช่วงความเชื่อมั่น 95% · ส่วนต่างระหว่างกลุ่มยังไม่มีนัยสำคัญ (แนวโน้ม)", fontsize=8, color="#555")
-ax.spines[["top", "right"]].set_visible(False)
-fig.tight_layout(); fig.savefig(OUT / "rhythm_rain.png", dpi=160); plt.close(fig)
+for day, wet in ch[ch.wet].join(lab.rename("cl"), on="camera_id").dropna(subset=["cl"]).groupby("weekend"):
+    W = wet.hod.value_counts()
+    window = f"{wet.hod.min():02d}-{wet.hod.max():02d}"
+    for k in range(3):
+        g = wet[wet.cl == k]; parts = {i: d for i, d in g.groupby("camera_id")}
+        for cls in ("motorcycle", "car"):
+            bs = [hstd(pd.concat([parts[i] for i in rng.choice(list(parts), len(parts))]), cls, W) for _ in range(2000)]
+            rows.append((NAMES[k], DAYS[day], window, cls, hstd(g, cls, W), *np.percentile(bs, [2.5, 97.5]),
+                         len(parts), len(g), g.hour_ts.nunique()))
+r = pd.DataFrame(rows, columns=["rhythm", "day", "rain_hours", "cls", "e", "lo", "hi", "cams", "cam_hours", "clock_hours"])
+print(r.round(3).to_string(index=False))
+r.to_csv(TAB / "rhythm_rain.csv", index=False)
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
+for ax, cls, name in zip(axes, ("motorcycle", "car"), ("มอไซค์", "รถยนต์")):
+    s = r[r.cls == cls]
+    E = s.pivot(index="rhythm", columns="day", values="e").loc[NAMES, list(DAYS.values())]
+    ax.imshow(E.values * 100, cmap="RdBu", vmin=-50, vmax=50, aspect="auto")
+    for i, rh in enumerate(NAMES):
+        for j, dy in enumerate(DAYS.values()):
+            x = s[(s.rhythm == rh) & (s.day == dy)].iloc[0]
+            weak = x.lo < 0 < x.hi  # CI crosses zero: grey it out
+            if weak:
+                ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, color="white", alpha=0.65, hatch="///", ec="#bbb"))
+            ink = "#999" if weak else "white" if abs(x.e) > 0.35 else "black"  # white on the darkest cells
+            ax.text(j, i - 0.12, f"{x.e:+.0%}", ha="center", va="center", fontsize=16, weight="bold", color=ink)
+            ax.text(j, i + 0.22, f"({x.lo:+.0%}..{x.hi:+.0%}) · {x.cams} กล้อง", ha="center", va="center", fontsize=7.5,
+                    color="#444" if ink != "white" else "white")
+    win = s.drop_duplicates("day").set_index("day").rain_hours
+    ax.set_xticks(range(2), [f"{d}\nฝนช่วง {win[d]} น." for d in DAYS.values()])
+    ax.set_yticks(range(3), NAMES if cls == "motorcycle" else [""] * 3)
+    ax.set_title(name, fontsize=13, loc="left")
+fig.suptitle("ฝนตก: รถในภาพเปลี่ยนไปเท่าไหร่ เทียบชั่วโมงเดียวกันวันไม่มีฝน", x=0.01, ha="left", fontsize=13)
+fig.text(0.01, 0.01, "ช่องลายขีด = CI 95% คร่อม 0 · ฝนวันธรรมดาตกช่วงเย็น ฝนวันหยุดตกช่วงบ่าย จึงแยกไม่ได้ว่าต่างเพราะวันหรือเพราะเวลา",
+         fontsize=8, color="#555")
+fig.tight_layout(rect=(0, 0.04, 1, 0.95)); fig.savefig(OUT / "rhythm_rain.png", dpi=160); plt.close(fig)
 
 # 4. POI lift
 cos = np.cos(np.radians(13.75)); cnt = {}
