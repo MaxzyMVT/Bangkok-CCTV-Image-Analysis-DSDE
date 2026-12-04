@@ -9,6 +9,61 @@ An end-to-end **Data Engineering, Computer Vision, Machine Learning, and Busines
 
 ---
 
+## Requirements
+
+| Requirement | Version / Notes |
+| :--- | :--- |
+| **OS** | Windows, macOS, or Linux (Power BI Desktop is Windows-only) |
+| **Python** | 3.11 (via [Conda](https://docs.conda.io/) or venv) |
+| **Git** | Any recent version |
+| **GPU** *(optional)* | NVIDIA GPU with CUDA speeds up YOLO11s inference; the code falls back to CPU automatically |
+| **Browser** | Chromium (installed by Playwright) for the web scrapers |
+| **Power BI Desktop** *(optional)* | Needed only to open the `.pbip` report |
+| **Dataset** | CCTV frames are downloaded from Google Drive by `DataEngineering/dataset_downloader.py` (uses `gdown`) |
+
+Python packages are listed in the install step below and in [`DataAnalysis/requirements-dashboard.txt`](DataAnalysis/requirements-dashboard.txt).
+
+---
+
+## Installation & Quickstart
+
+### 1. Clone & Environment Setup
+```bash
+git clone https://github.com/MaxzyMVT/Bangkok-CCTV-Image-Analysis-DSDE.git
+cd Bangkok-CCTV-Image-Analysis-DSDE
+
+conda create -n dsde python=3.11 -y
+conda activate dsde
+pip install ultralytics opencv-python-headless pillow requests gdown beautifulsoup4 lxml selenium playwright duckdb pyducklake pytz
+pip install -r DataAnalysis/requirements-dashboard.txt
+python -m playwright install chromium
+```
+
+### 2. Initialize PyDuckLake & Run Analytics / ML Pipelines
+```bash
+# 1. Build Bronze -> Silver -> Gold lakehouse from local raw CSVs (add --scrape to re-fetch missing sources)
+python DataEngineering/lakehouse_pipeline.py
+
+# 2. Recompute Rain Insights & ML Prediction tables in Gold (plus Power BI CSV exports)
+python -m DataAnalysis.rain.run_all
+python DataAnalysis/rain/ml_model.py
+```
+
+### 3. Launch Applications & Dashboards
+| Interface | Command | URL / Access |
+| :--- | :--- | :--- |
+| **Unified Web Hub** | `python Apps/main.py` | [`/`](http://localhost:8080/) Map · [`/inspect`](http://localhost:8080/inspect) YOLO · [`/lakehouse`](http://localhost:8080/lakehouse) SQL · [`/insights`](http://localhost:8080/insights) Rain Story |
+| **Insights-Only Mode** | `python Apps/main.py --insights-only` | [`http://localhost:8080/insights`](http://localhost:8080/insights) (no GPU/CV startup needed) |
+| **Streamlit Analytics** | `streamlit run DataAnalysis/dashboard.py` | [`http://localhost:8501`](http://localhost:8501) (Plotly, Tall PyDeck Map, PyVis Network, ML Simulator) |
+| **Power BI Report** | Open `DataAnalysis/PowerBI/Bangkok_Rain_Traffic_Story.pbip` | Power BI Desktop ([setup guide](DataAnalysis/PowerBI/README.md)) |
+
+### 4. Run Automated Tests
+```bash
+python -m unittest discover -s tests/rain -t . -v
+```
+
+---
+
 ## Key Analytical Insights & Findings
 
 - **Citywide Rain Effect (`-21.0%` Motorcycles, `-5.4%` Total):** Comparing wet hours ($\ge 1\text{ mm/h}$) against each camera's dry baseline at the **same clock hour and weekday/weekend type** (`293` wet camera-hours across `94` cameras), visible motorcycles drop **`-21.0%`** (95% CI `-27.4%` to `-14.4%`; rush hours **`-30.5%`**), while passenger cars stay near zero (`-2.2%`, CI `-6.4%` to `+2.2%`).
@@ -99,42 +154,6 @@ Bangkok-CCTV-Image-Analysis-DSDE/
 ├── tests/                                 # Unit & integration test suites (rain, models, labeling, webscraping)
 ├── GEMINI.md                              # Workspace Git conventions
 └── README.md                              # Project documentation (this file)
-```
-
----
-
-## Quickstart & Launch Commands
-
-### 1. Environment Setup
-```bash
-conda create -n dsde python=3.11 -y
-conda activate dsde
-pip install ultralytics opencv-python-headless pillow requests gdown beautifulsoup4 lxml selenium playwright duckdb pyducklake pytz
-pip install -r DataAnalysis/requirements-dashboard.txt
-python -m playwright install chromium
-```
-
-### 2. Initialize PyDuckLake & Run Analytics / ML Pipelines
-```bash
-# 1. Build Bronze -> Silver -> Gold lakehouse from local raw CSVs (add --scrape to re-fetch missing sources)
-python DataEngineering/lakehouse_pipeline.py
-
-# 2. Recompute Rain Insights & ML Prediction tables in Gold (plus Power BI CSV exports)
-python -m DataAnalysis.rain.run_all
-python DataAnalysis/rain/ml_model.py
-```
-
-### 3. Launch Applications & Dashboards
-| Interface | Command | URL / Access |
-| :--- | :--- | :--- |
-| **Unified Web Hub** | `python Apps/main.py` | [`/`](http://localhost:8080/) Map · [`/inspect`](http://localhost:8080/inspect) YOLO · [`/lakehouse`](http://localhost:8080/lakehouse) SQL · [`/insights`](http://localhost:8080/insights) Rain Story |
-| **Insights-Only Mode** | `python Apps/main.py --insights-only` | [`http://localhost:8080/insights`](http://localhost:8080/insights) (no GPU/CV startup needed) |
-| **Streamlit Analytics** | `streamlit run DataAnalysis/dashboard.py` | [`http://localhost:8501`](http://localhost:8501) (Plotly, Tall PyDeck Map, PyVis Network, ML Simulator) |
-| **Power BI Report** | Open `DataAnalysis/PowerBI/Bangkok_Rain_Traffic_Story.pbip` | Power BI Desktop ([setup guide](DataAnalysis/PowerBI/README.md)) |
-
-### 4. Run Automated Tests
-```bash
-python -m unittest discover -s tests/rain -t . -v
 ```
 
 ---
