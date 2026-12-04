@@ -1,0 +1,176 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "p3_tbl",
+  "position": {
+    "x": 24,
+    "y": 450,
+    "z": 4,
+    "height": 246,
+    "width": 1232,
+    "tabOrder": 4
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_summary"
+                    }
+                  },
+                  "Property": "zone_name"
+                }
+              },
+              "queryRef": "zone_summary.zone_name",
+              "nativeQueryRef": "zone_name"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_summary"
+                    }
+                  },
+                  "Property": "cameras"
+                }
+              },
+              "queryRef": "zone_summary.cameras",
+              "nativeQueryRef": "cameras"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_summary"
+                    }
+                  },
+                  "Property": "mean_veh_frame"
+                }
+              },
+              "queryRef": "zone_summary.mean_veh_frame",
+              "nativeQueryRef": "mean_veh_frame"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_summary"
+                    }
+                  },
+                  "Property": "peak_08"
+                }
+              },
+              "queryRef": "zone_summary.peak_08",
+              "nativeQueryRef": "peak_08"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_summary"
+                    }
+                  },
+                  "Property": "peak_18"
+                }
+              },
+              "queryRef": "zone_summary.peak_18",
+              "nativeQueryRef": "peak_18"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_summary"
+                    }
+                  },
+                  "Property": "rain_moto_pct"
+                }
+              },
+              "queryRef": "zone_summary.rain_moto_pct",
+              "nativeQueryRef": "rain_moto_pct"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_summary"
+                    }
+                  },
+                  "Property": "wet_cams"
+                }
+              },
+              "queryRef": "zone_summary.wet_cams",
+              "nativeQueryRef": "wet_cams"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_summary"
+                    }
+                  },
+                  "Property": "wet_hours"
+                }
+              },
+              "queryRef": "zone_summary.wet_hours",
+              "nativeQueryRef": "wet_hours"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_summary"
+                    }
+                  },
+                  "Property": "top_pois_500m"
+                }
+              },
+              "queryRef": "zone_summary.top_pois_500m",
+              "nativeQueryRef": "top_pois_500m"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ui_lang"
+                    }
+                  },
+                  "Property": "T_P3_Table"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

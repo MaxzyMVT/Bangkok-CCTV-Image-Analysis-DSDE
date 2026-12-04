@@ -1,0 +1,8 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/1.2.0/schema.json",
+  "name": "page03_zones",
+  "displayName": "03. City Pulse Urban Zones",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280
+}

@@ -4,12 +4,16 @@ model Model
 	sourceQueryCulture: en-US
 	dataAccessOptions
 		fastCombine
-	annotation PBI_QueryOrder = ["ui_lang", "city_effect", "stratified_effects", "rain_timing", "natural_experiment", "rebound", "camera", "camera_effect", "camera_summary", "camera_hour", "denser_share", "flood_sensor_hours", "ml_metrics", "ml_feature_importance", "correlations", "executive_story"]
+	annotation PBI_QueryOrder = ["ui_lang", "city_effect", "class_effect", "rain_onset", "zone_summary", "zone_curves", "stratified_effects", "rain_timing", "natural_experiment", "rebound", "camera", "camera_effect", "camera_summary", "top_cameras", "camera_hour", "denser_share", "flood_sensor_hours", "ml_metrics", "ml_summary", "ml_feature_importance", "correlations", "executive_story"]
 	annotation __PBI_TimeIntelligenceEnabled = 0
 	annotation PBI_ProTooling = ["DevMode"]
 
 ref table ui_lang
 ref table city_effect
+ref table class_effect
+ref table rain_onset
+ref table zone_summary
+ref table zone_curves
 ref table stratified_effects
 ref table rain_timing
 ref table natural_experiment
@@ -17,10 +21,12 @@ ref table rebound
 ref table camera
 ref table camera_effect
 ref table camera_summary
+ref table top_cameras
 ref table camera_hour
 ref table denser_share
 ref table flood_sensor_hours
 ref table ml_metrics
+ref table ml_summary
 ref table ml_feature_importance
 ref table correlations
 ref table executive_story

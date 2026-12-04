@@ -1,0 +1,106 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "p2_onset",
+  "position": {
+    "x": 648,
+    "y": 78,
+    "z": 3,
+    "height": 304,
+    "width": 608,
+    "tabOrder": 3
+  },
+  "visual": {
+    "visualType": "clusteredColumnChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rain_onset"
+                    }
+                  },
+                  "Property": "offset_h"
+                }
+              },
+              "queryRef": "rain_onset.offset_h",
+              "nativeQueryRef": "offset_h",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "rain_onset"
+                        }
+                      },
+                      "Property": "effect_pct"
+                    }
+                  },
+                  "Function": 1
+                }
+              },
+              "queryRef": "Avg(rain_onset.effect_pct)",
+              "nativeQueryRef": "effect_pct"
+            }
+          ]
+        },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rain_onset"
+                    }
+                  },
+                  "Property": "cls"
+                }
+              },
+              "queryRef": "rain_onset.cls",
+              "nativeQueryRef": "cls"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ui_lang"
+                    }
+                  },
+                  "Property": "T_P2_Onset"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

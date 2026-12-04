@@ -1,0 +1,74 @@
+table zone_summary
+	lineageTag: 741312a2-ed7b-5320-8db2-092fd2f9ace9
+
+	column zone_id
+		dataType: int64
+		lineageTag: d7f77f7b-b6d4-5899-9b65-500471ae43ea
+		summarizeBy: average
+		sourceColumn: zone_id
+
+	column zone_name
+		dataType: string
+		lineageTag: 87629633-7c22-5595-a9de-6b34654d2cb9
+		summarizeBy: none
+		sourceColumn: zone_name
+
+	column cameras
+		dataType: int64
+		lineageTag: 0bc20a51-0fb7-5b2c-8da5-f8bca8e91c10
+		summarizeBy: average
+		sourceColumn: cameras
+
+	column mean_veh_frame
+		dataType: double
+		lineageTag: eee740ed-8b03-5cd8-925b-f01e24b25ec8
+		summarizeBy: average
+		sourceColumn: mean_veh_frame
+
+	column peak_08
+		dataType: double
+		lineageTag: 826973ea-5fac-500c-bfb1-e33d79966961
+		summarizeBy: average
+		sourceColumn: peak_08
+
+	column peak_18
+		dataType: double
+		lineageTag: 83ea8707-1edb-5f4f-afd4-759eebafc8a1
+		summarizeBy: average
+		sourceColumn: peak_18
+
+	column rain_moto_pct
+		dataType: double
+		lineageTag: dcd48293-7b68-57eb-b09e-c1cb3b048934
+		summarizeBy: average
+		sourceColumn: rain_moto_pct
+
+	column wet_cams
+		dataType: int64
+		lineageTag: 61f317f2-ccd0-593e-bdf9-41038e2b6ec8
+		summarizeBy: average
+		sourceColumn: wet_cams
+
+	column wet_hours
+		dataType: int64
+		lineageTag: 10accf7b-8eec-58be-b375-10db239802c5
+		summarizeBy: average
+		sourceColumn: wet_hours
+
+	column top_pois_500m
+		dataType: string
+		lineageTag: 050ac538-ced9-5a28-9a64-a566b791f40e
+		summarizeBy: none
+		sourceColumn: top_pois_500m
+
+	partition zone_summary_src = m
+		mode: import
+		source =
+			let
+				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCmWPwW6EIBCG7z4F8dQmIxXBFY/b+6abvgBhVxrJKhjAdrNP30HTNE0vzAww35f/4Z1RdoBHrk7PBq54BB1hNtqpTzOqj5CvF6NvqpZ7ZRKCtk7NPnm1XBN8maRwMW7N6NcQIflFLd5G1db1XDBglLybaAfjktUTeTqeyBlZz9C2IGmP75xDTfsOKtFR/N8DF1DG6+j9RO6MNgLIZY0qIjnPjAGZdbiZtE11WTTQUPK6RutMjOSFnOzdDJnCkJvZEjZM1UjKAfexLzHIhEydrHebpgUy+rjYpHctz5pp75uy4MApeVvTxa9uIMeQTNjynH/ySOhoTiLRS/sWKiYwjsi+f7K2+YWLw19xfSiLb1LCDtSfAQAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=10, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"zone_id", Int64.Type}, {"zone_name", type text}, {"cameras", Int64.Type}, {"mean_veh_frame", type number}, {"peak_08", type number}, {"peak_18", type number}, {"rain_moto_pct", type number}, {"wet_cams", Int64.Type}, {"wet_hours", Int64.Type}, {"top_pois_500m", type text}})
+			in
+				#"Changed Type"
+
+		annotation PBI_ResultType = Table

@@ -1,0 +1,4 @@
+zone_id,zone_name,cameras,mean_veh_frame,peak_08,peak_18,rain_moto_pct,wet_cams,wet_hours,top_pois_500m
+1,1. Residential (AM Peak),55,8.9,1.33,0.97,-47.1,19,34,"school x1.24, bus_stop x1.11, market x1.10"
+2,2. Business / Mixed,34,10.9,0.98,1.24,-28.3,11,24,"rail_station x1.25, hospital x1.23, mall x1.22"
+3,3. Outbound Arterial (PM Peak),8,7.3,0.84,1.95,-14.1,4,11,"rail_station x1.52, mall x1.46, hospital x1.06"

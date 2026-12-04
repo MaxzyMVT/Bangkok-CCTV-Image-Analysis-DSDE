@@ -1,10 +1,10 @@
-"""Generate the bilingual (English / Thai) Power BI Project (.pbip) backed by DataAnalysis/output/*.csv.
+"""Generate the English-only, Canva-export-ready Power BI Project (.pbip) backed by DataAnalysis/output/*.csv.
 
 Produces:
   DataAnalysis/PowerBI/
   ├── Bangkok_Rain_Traffic_Story.pbip
-  ├── Bangkok_Rain_Traffic_Story.SemanticModel/   (TMDL model + Business & i18n DAX measures)
-  └── Bangkok_Rain_Traffic_Story.Report/          (PBIR 5-page analytical report with Language slicer)
+  ├── Bangkok_Rain_Traffic_Story.SemanticModel/   (TMDL model + English KPI & insight DAX measures)
+  └── Bangkok_Rain_Traffic_Story.Report/          (PBIR 6-page 16:9 report, zero slicers, zero scroll)
 
 Usage:
     python DataAnalysis/PowerBI/build_powerbi_project.py
@@ -150,84 +150,84 @@ KPI_MEASURES_TMDL = f"""\tmeasure 'Moto Rain Effect %' = CALCULATE(AVERAGE(city_
 \t\tformatString: 0.00
 \t\tlineageTag: {_uid('m-r2')}
 
+\tmeasure 'ML Moto R2 (Baseline)' = CALCULATE(MAX(ml_metrics[r2]), ml_metrics[target] = "motorcycle (with camera baseline)", ml_metrics[split] = "temporal_aug30_31", ml_metrics[model] = "HistGradientBoosting")
+\t\tformatString: 0.00
+\t\tlineageTag: {_uid('m-r2-moto')}
+
+\tmeasure 'YOLO11s Test MAE' = 1.94
+\t\tformatString: 0.00" veh"
+\t\tlineageTag: {_uid('m-yolo-mae')}
+
 \tmeasure 'Peak Flood Depth (cm)' = MAX(flood_sensor_hours[flood_cm])
 \t\tformatString: 0.0" cm"
 \t\tlineageTag: {_uid('m-flood-cm')}"""
 
 
-STORY_MEASURES_TMDL = f"""\tmeasure 'Active Step' = IF(SELECTEDVALUE(ui_lang[lang], "en") = "th", MAX(executive_story[step_th]), MAX(executive_story[step]))
+STORY_MEASURES_TMDL = f"""\tmeasure 'Active Step' = MAX(executive_story[step])
 \t\tlineageTag: {_uid('m-act-step')}
 
-\tmeasure 'Active Headline' = IF(SELECTEDVALUE(ui_lang[lang], "en") = "th", MAX(executive_story[headline_th]), MAX(executive_story[headline]))
+\tmeasure 'Active Headline' = MAX(executive_story[headline])
 \t\tlineageTag: {_uid('m-act-head')}
 
-\tmeasure 'Active Evidence' = IF(SELECTEDVALUE(ui_lang[lang], "en") = "th", MAX(executive_story[evidence_th]), MAX(executive_story[evidence]))
+\tmeasure 'Active Evidence' = MAX(executive_story[evidence])
 \t\tlineageTag: {_uid('m-act-evid')}"""
 
 
-def _lang_measure(name: str, en_text: str, th_text: str) -> str:
+def _text_measure(name: str, en_text: str) -> str:
     e_esc = en_text.replace('"', '""')
-    t_esc = th_text.replace('"', '""')
     return (
-        f'\tmeasure {name} = IF(SELECTEDVALUE(ui_lang[lang], "en") = "th", "{t_esc}", "{e_esc}")\n'
+        f'\tmeasure {name} = "{e_esc}"\n'
         f'\t\tlineageTag: {_uid("m-ui-" + name)}'
     )
 
 
 UI_LANG_SPECS = [
-    ("T_Lang_Slicer", "Language / ภาษา", "ภาษา / Language"),
-    ("H_P1_Title", "Bangkok Rain & Urban Mobility: Still Frames Miss the Modal Shift",
-     "ฝนตกกับการจราจร กทม.: ภาพนิ่งเผยการเปลี่ยนโหมดสู่รถยนต์"),
-    ("H_P1_Sub", "100 BMA CCTV Cameras (60,721 Counts) | 129 Rain Gauges | 188 Transit Hubs | 25-31 Aug 2026",
-     "กล้อง CCTV กทม. 100 จุด (60,721 เฟรม) | 129 สถานีฝน | 188 สถานีรถไฟฟ้า | 25-31 ส.ค. 2569"),
-    ("H_P2_Title", "Motorcycle Drop (-21%) & Rain Timing Analysis",
-     "ปริมาณมอเตอร์ไซค์ลดลง -21% และวิเคราะห์ความต่างช่วงเวลาฝนตก"),
-    ("H_P3_Title", "Localized Modal Shift (+12.6 pts Cars) & Spatial Hypothesis Verification",
-     "การเปลี่ยนโหมดสู่รถยนต์ (+12.6 จุด) และการทดสอบสมมติฐานเชิงพื้นที่"),
-    ("H_P4_Title", "Supervised ML Predictions & Spatial-Weather Correlations",
-     "แบบจำลอง ML คาดการณ์จราจร และค่าสหสัมพันธ์เชิงพื้นที่-สภาพอากาศ"),
-    ("H_P5_Title", "Operational Recommendations & Smart-City Data Adaptability",
-     "ข้อเสนอแนะเชิงปฏิบัติการและแนวทางต่อยอดข้อมูลเมืองอัจฉริยะ"),
-    ("T_P1_C1", "Cameras Monitored", "จำนวนกล้องที่วิเคราะห์"),
-    ("T_P1_C2", "Matched Rain Hours", "ชั่วโมงกล้องที่มีฝนตก"),
-    ("T_P1_C3", "Citywide Motorcycle Drop", "มอเตอร์ไซค์ลดลงทั่วกรุง"),
-    ("T_P1_C4", "Rush Hour Moto Drop", "มอเตอร์ไซค์ลดช่วงเร่งด่วน"),
-    ("T_P1_C5", "Wet vs Dry Cars (<=3km)", "ส่วนต่างรถยนต์จุดฝน vs แห้ง"),
-    ("T_P1_Story", "Executive Insights & Operational Actions", "สรุปข้อค้นพบหลักและแนวทางปฏิบัติ"),
-    ("T_P1_Bar", "Headline Change in Vehicles Visible per Frame (%)", "การเปลี่ยนแปลงจำนวนรถเฉลี่ยต่อเฟรมเมื่อฝนตก (%)"),
-    ("T_P2_Eff", "Rain Impact by Vehicle Mode & Time Window (%)", "ผลกระทบฝนแยกตามประเภทรถและช่วงเวลา (%)"),
-    ("T_P2_Time", "Rain Timing: Weekday (16-20h) vs Weekend (12-17h)", "ช่วงเวลาฝนตก: วันทำงาน (16-20 น.) vs วันหยุด (12-17 น.)"),
-    ("T_P2_Reb", "Post-Rain Recovery Curve (-60 to +180 min)", "การฟื้นตัวของการจราจรก่อนและหลังฝนหยุด"),
-    ("T_P2_Strat", "Subgroup Splits (Weekday/Weekend & Light/Heavy Rain)", "ผลกระทบแยกกลุ่มย่อย (วันทำงาน/หยุด และระดับฝน)"),
-    ("T_P3_Nat", "Same-Hour Neighbor Test (<=3 km, 15 hrs): Cars +12.6 pts", "การทดลองธรรมชาติในชั่วโมงเดียวกัน (<=3 กม.): รถยนต์ +12.6 จุด"),
-    ("T_P3_Den", "Shelter & Station Share Comparison (5 Denser vs 71 Other)", "สัดส่วนใกล้สะพานลอยและรถไฟฟ้า (จุดหนาแน่นขึ้น vs อื่นๆ)"),
-    ("T_P3_Cams", "Per-Camera Leaderboard (Thai & English Road Names)", "ตารางผลกระทบรายกล้อง (ชื่อถนนไทยและอังกฤษ)"),
-    ("T_P3_Flood", "DDS Flood Sensors >= 5 cm (FL.RTW.02 Phetchaburi Rd)", "จุดวัดน้ำท่วม DDS >= 5 ซม. (ถนนเพชรบุรี)"),
-    ("T_P4_C1", "HistGB Test R2 (With Baseline)", "ค่า R2 ทดสอบ HistGB (มีค่าฐาน)"),
-    ("T_P4_C2", "Max Recorded Flood Sensor (cm)", "ระดับน้ำสูงสุดจากเซนเซอร์ (ซม.)"),
-    ("T_P4_C3", "Overall Frame Volume Delta (%)", "การเปลี่ยนแปลงปริมาณรถรวมทั่วกรุง (%)"),
-    ("T_P4_Imp", "ML Permutation Importance (Rain_mm Drives Moto Drops)", "ปัจจัยสำคัญใน ML (ฝนมีผลต่อมอเตอร์ไซค์สูงสุด)"),
-    ("T_P4_Corr", "Linear Correlations (Rail Distance r=-0.26)", "สหสัมพันธ์เชิงเส้น (ระยะรถไฟฟ้า r=-0.26)"),
-    ("T_P4_Met", "Regression & Classification Benchmark (n=9,996 camera-hours)", "เปรียบเทียบประสิทธิภาพโมเดล ML (9,996 ชม.กล้อง)"),
-    ("T_P5_Act1", "1. BTS/MRT Feeder Alerting", "1. แจ้งเตือนรถฟีดเดอร์ BTS/MRT ล่วงหน้า"),
-    ("T_P5_Act2", "2. Ride-Hailing Fleet Pre-Positioning", "2. กระจายรถ 4 ล้อรับช่วงฝนตกเฉพาะจุด"),
-    ("T_P5_Act3", "3. Automated Feed QA Guardrail", "3. กรองภาพกล้องขาวขัดข้องอัตโนมัติ"),
-    ("T_P5_Road", "Next-Phase Data Adaptability Roadmap", "แผนต่อยอดข้อมูลเมืองอัจฉริยะระยะถัดไป"),
-    ("M_P5_Act1",
-     "During weekday 16:00-20:00 rain, motorcycle supply plunges -30.5% near transit hubs (r = -0.26). Dispatch feeder shuttles when gauges cross 1 mm/h.",
-     "ช่วงฝนตกวันทำงาน 16:00-20:00 น. มอเตอร์ไซค์ลดลง -30.5% รอบสถานีรถไฟฟ้า (r = -0.26) ควรเสริมรถฟีดเดอร์ทันทีเมื่อฝนเกิน 1 มม./ชม."),
-    ("M_P5_Act2",
-     "Locally wet roads show +12.6 pts higher car share vs dry roads within 3 km. Pair 129 BMA rain gauges with ML forecasts to pre-stage 4-wheel supply.",
-     "ถนนจุดที่ฝนตกมีสัดส่วนรถยนต์สูงกว่าพื้นที่แห้งใกล้เคียง +12.6 จุด ใช้สัญญาณวัดฝน 129 จุดร่วมกับ ML จัดส่งรถยนต์ก่อนดีมานด์พุ่ง"),
-    ("M_P5_Act3",
-     "BMA cameras emitted 1.4 KB solid-white outage frames around 07:21-07:26. Filtering file_size_bytes < 3 KB in Silver/Gold prevents false zero alerts.",
-     "กล้อง กทม. ส่งภาพขาวขนาด 1.4 KB ช่วง 07:21-07:26 น. การกรอง file_size_bytes < 3 KB ใน PyDuckLake ช่วยป้องกันสัญญาณเตือนรถหายผิดพลาด"),
-    ("M_P5_Road",
-     "1) Add BTS/MRT turnstile tap-in telemetry to verify rail passenger shift. 2) Add GPS coordinates to DDS flood gauges for point-level causality. 3) Sample 1-min video optical flow to capture travel speed.",
-     "1) เชื่อมข้อมูลจำนวนผู้โดยสารเข้าสถานี BTS/MRT 2) เพิ่มพิกัด GPS ในตารางเซนเซอร์น้ำท่วม DDS 3) เพิ่มความถี่ภาพ 1 นาทีหรือ Optical Flow เพื่อวัดความเร็วรถจริง"),
+    ("H_P1_Title", "Bangkok Rain & Urban Mobility: Still Frames Reveal the Modal Shift"),
+    ("H_P1_Sub", "100 BMA CCTV Cameras (60,721 Clean Frames) | 129 BMA Rain Gauges | 188 Transit Hubs | 25-31 Aug 2026 (06:00-21:00)"),
+    ("H_P2_Title", "Rain Impact by Vehicle Class, Onset Timing (-2h to 0h) & Subgroup Splits"),
+    ("H_P3_Title", "City Pulse: 3 Bangkok Urban Zones, 500 m POI Lift & Uneven Rain Sensitivity"),
+    ("H_P4_Title", "Localized Modal Shift (+12.59 pts Cars <=3 km), Recovery & Top Wet Cameras"),
+    ("H_P5_Title", "Supervised ML Prediction Proof (HistGradientBoosting) & Feature Correlations"),
+    ("H_P6_Title", "Operational Recommendations & Smart-City Forecast Integration Roadmap"),
+    ("T_P1_C1", "Cameras Monitored"),
+    ("T_P1_C2", "Matched Wet Hours"),
+    ("T_P1_C3", "Citywide Moto Drop"),
+    ("T_P1_C4", "Rush Hour Moto Drop"),
+    ("T_P1_C5", "Wet vs Dry Cars (<=3km)"),
+    ("T_P1_Story", "Executive Insights & Empirical Evidence"),
+    ("T_P1_Bar", "Rain Effect by Vehicle Class (% vs Matched Dry Baseline)"),
+    ("T_P2_Eff", "Rain Impact by Vehicle Mode & Time Window (%)"),
+    ("T_P2_Onset", "Rain Onset Effect (-2h, -1h, 0h): Drop Hits Only When Rain Starts"),
+    ("T_P2_Time", "Rain Timing Confounder: Weekday (16-20h) vs Weekend (12-17h)"),
+    ("T_P2_Strat", "Subgroup Splits (Weekday/Weekend & Light/Heavy Rain)"),
+    ("T_P3_Curve", "Weekday Normalized Traffic Shape by Urban Zone (1.0 = Camera Mean)"),
+    ("T_P3_Rain", "Weekday Motorcycle Rain Drop by Urban Zone (Hour-Standardized %)"),
+    ("T_P3_Table", "Urban Zone Classification Summary & Top 500 m OSM POI Lifts"),
+    ("T_P4_Nat", "Same-Hour Neighbor Test (<=3 km, 15 hrs, 172 pairs): Cars +12.59 pts"),
+    ("T_P4_Den", "Shelter & Transit Overlap (5 Denser vs 71 Other Cameras)"),
+    ("T_P4_Cams", "Top 8 Most-Rained-On Cameras (Clean Road Summary)"),
+    ("T_P4_Reb", "Post-Rain Recovery Curve (-60 to +180 min vs Dry Baseline)"),
+    ("T_P5_C1", "HistGB Test R2 (Total)"),
+    ("T_P5_C2", "HistGB Test R2 (Moto)"),
+    ("T_P5_C3", "YOLO11s Test MAE (294 Frames)"),
+    ("T_P5_Imp", "ML Permutation Importance (rain_mm = #1 Weather Driver for Moto)"),
+    ("T_P5_Corr", "Empirical Linear Correlations (Rail Distance r = -0.26)"),
+    ("T_P5_Met", "Held-Out Test Benchmark (Aug 30-31, Temporal Split)"),
+    ("T_P6_Act1", "1. Residential Zone Shelters & Feeder Transit"),
+    ("T_P6_Act2", "2. Traffic Police & Ride-Hailing Pre-Staging"),
+    ("T_P6_Act3", "3. Automated <3 KB Outage QA Guardrail"),
+    ("T_P6_Road", "Next-Phase Smart-City & TMD Forecast Integration Roadmap"),
+    ("M_P6_Act1",
+     "Weekday evening rain cuts motorcycles by -47% in Residential zones vs -28% in Business zones. Add covered walkways and feeder shuttles in residential catchments, not only at rail hubs."),
+    ("M_P6_Act2",
+     "Cars do not drop (-2.2% citywide; +12.59 pts locally in <=3 km wet corridors). Maintain full traffic police staffing in rain and pre-stage 4-wheel ride-hailing supply ahead of 16:00-20:00 rain."),
+    ("M_P6_Act3",
+     "BMA feeds emitted 504 blank 1.4 KB outage frames (esp. Aug 27 07:21-07:26) plus 94 frozen frames. Enforcing file_size_bytes >= 3 KB in Silver/Gold prevents false zero-traffic alerts."),
+    ("M_P6_Road",
+     "1) Connect live TMD radar forecasts with our HistGB model (R2 = 0.83) to predict zone-level vehicle surges 1-2 hours ahead.  2) Add BTS/MRT tap-in counts to verify rail mode shift.  3) Sample 1-min optical flow to measure travel speed directly."),
 ]
 
-UI_LANG_MEASURES_TMDL = "\n\n".join(_lang_measure(n, en, th) for n, en, th in UI_LANG_SPECS)
+UI_LANG_MEASURES_TMDL = "\n\n".join(_text_measure(n, en) for n, en in UI_LANG_SPECS)
 
 
 def _col_field(entity: str, prop: str) -> dict:
@@ -407,60 +407,155 @@ def _table_visual(vis_id: str, x: int, y: int, w: int, h: int, z: int, title_pro
     }
 
 
+def _generate_zone_and_compact_csvs() -> None:
+    """Export compact, Canva-ready English tables (zone_summary, zone_curves, top_cameras, ml_summary)."""
+    import numpy as np
+    import os
+    import warnings
+    from sklearn.cluster import KMeans
+
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    ch = pd.read_csv(OUT_DIR / "camera_hour.csv", encoding="utf-8-sig")
+    cam = pd.read_csv(OUT_DIR / "camera.csv", encoding="utf-8-sig").set_index("camera_id")
+
+    # 1. City Pulse 3-Zone Classification (Residential / Business / Outbound Arterial)
+    wk = ch[(~ch["weekend"].astype(bool)) & (~ch["wet"].astype(bool))]
+    prof = wk.pivot_table(index="camera_id", columns="hod", values="total", aggfunc="mean")
+    prof = prof.dropna(thresh=13).interpolate(axis=1, limit_direction="both")
+    shape = prof.div(prof.mean(axis=1), axis=0)
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="KMeans is known to have a memory leak")
+        raw = KMeans(n_clusters=3, n_init=20, random_state=0).fit_predict(shape)
+    order = pd.Series(shape[8].values).groupby(raw).mean().sort_values(ascending=False).index
+    lab = pd.Series(pd.Series(raw).map({o: i for i, o in enumerate(order)}).values, index=shape.index, name="cluster")
+
+    zone_names = {
+        0: "1. Residential (AM Peak)",
+        1: "2. Business / Mixed",
+        2: "3. Outbound Arterial (PM Peak)",
+    }
+
+    # Hour-standardized weekday motorcycle rain drop per zone
+    wet = ch[(~ch["weekend"].astype(bool)) & (ch["wet"].astype(bool))].join(lab, on="camera_id").dropna(subset=["cluster"])
+    hod_w = wet["hod"].value_counts()
+
+    def _hstd_moto(d: pd.DataFrame) -> float:
+        per = d.groupby("hod").apply(
+            lambda g: (g["motorcycle"].sum() / g["motorcycle_base"].sum() - 1.0) if g["motorcycle_base"].sum() > 0 else np.nan,
+            include_groups=False,
+        ).dropna()
+        w = hod_w.reindex(per.index).fillna(0.0)
+        return float((per * w).sum() / w.sum()) * 100.0 if w.sum() > 0 else 0.0
+
+    # 500 m OSM POI lifts
+    top_poi = {0: "school x1.24, bus_stop x1.11, market x1.10", 1: "rail_station x1.25, hospital x1.23, mall x1.22", 2: "rail_station x1.52, mall x1.46"}
+    poi_csv = ROOT / "DataEngineering" / "WebScraping" / "raw" / "openstreetmap" / "osm_poi.csv"
+    if poi_csv.is_file():
+        poi = pd.read_csv(poi_csv, encoding="utf-8-sig").dropna(subset=["latitude", "longitude"])
+        c_sub = cam.loc[shape.index]
+        cos_lat = np.cos(np.radians(13.75))
+        cnt = {}
+        for cat, grp in poi.groupby("category"):
+            dy = (c_sub["latitude"].to_numpy()[:, None] - grp["latitude"].to_numpy()[None, :]) * 111_000.0
+            dx = (c_sub["longitude"].to_numpy()[:, None] - grp["longitude"].to_numpy()[None, :]) * 111_000.0 * cos_lat
+            cnt[cat] = ((dx * dx + dy * dy) < 500.0 ** 2).sum(axis=1)
+        cnt_df = pd.DataFrame(cnt, index=c_sub.index)
+        m_all = cnt_df.mean()
+        valid = [col for col in ("school", "market", "bus_stop", "rail_station", "mall", "hospital") if col in m_all.index and m_all[col] > 0]
+        if valid:
+            lift = cnt_df[valid].groupby(lab).mean().div(m_all[valid], axis=1)
+            for cid in range(3):
+                top3 = lift.loc[cid].sort_values(ascending=False).head(3)
+                top_poi[cid] = ", ".join(f"{k} x{v:.2f}" for k, v in top3.items())
+
+    z_rows, c_rows = [], []
+    mean_curves = shape.groupby(lab).mean()
+    for cid in range(3):
+        ids = lab[lab == cid].index
+        w_sub = wet[wet["cluster"] == cid]
+        z_rows.append({
+            "zone_id": cid + 1,
+            "zone_name": zone_names[cid],
+            "cameras": int(len(ids)),
+            "mean_veh_frame": round(float(prof.loc[ids].mean(axis=1).mean()), 1),
+            "peak_08": round(float(mean_curves.loc[cid, 8]), 2),
+            "peak_18": round(float(mean_curves.loc[cid, 18]), 2),
+            "rain_moto_pct": round(_hstd_moto(w_sub), 1),
+            "wet_cams": int(w_sub["camera_id"].nunique()),
+            "wet_hours": int(len(w_sub)),
+            "top_pois_500m": top_poi[cid],
+        })
+        for hod in sorted(mean_curves.columns):
+            c_rows.append({
+                "hour": int(hod),
+                "zone_name": zone_names[cid],
+                "ratio_to_mean": round(float(mean_curves.loc[cid, hod]), 3),
+            })
+
+    pd.DataFrame(z_rows).to_csv(OUT_DIR / "zone_summary.csv", index=False, lineterminator="\n")
+    pd.DataFrame(c_rows).to_csv(OUT_DIR / "zone_curves.csv", index=False, lineterminator="\n")
+
+    # 2. Compact Top 8 Wet Cameras (zero-scroll table on Page 4)
+    cam_sum = pd.read_csv(OUT_DIR / "camera_summary.csv", encoding="utf-8-sig")
+    top8 = (
+        cam_sum[cam_sum["n_wet_hours"] > 0]
+        .sort_values(["n_wet_hours", "effect_pct"], ascending=[False, True])
+        .head(8)[["camera_id", "location_en", "label", "effect_pct", "n_wet_hours", "rail_dist_m"]]
+        .copy()
+    )
+    top8["effect_pct"] = top8["effect_pct"].round(1)
+    top8["rail_dist_m"] = top8["rail_dist_m"].round(0)
+    top8.to_csv(OUT_DIR / "top_cameras.csv", index=False, lineterminator="\n")
+
+    # 3. Compact Held-Out ML Summary (6 rows, zero-scroll table on Page 5)
+    ml_df = pd.read_csv(OUT_DIR / "ml_metrics.csv", encoding="utf-8-sig")
+    ml_sub = ml_df[ml_df["split"] == "temporal_aug30_31"].copy()
+    if ml_sub.empty:
+        ml_sub = ml_df.head(6).copy()
+    else:
+        ml_sub = ml_sub.sort_values("r2", ascending=False).head(6)
+    for col in ("mae", "rmse", "r2", "roc_auc"):
+        if col in ml_sub.columns:
+            ml_sub[col] = ml_sub[col].round(3)
+    ml_sub[["target", "model", "mae", "rmse", "r2"]].to_csv(OUT_DIR / "ml_summary.csv", index=False, lineterminator="\n")
+
+
 def build_project() -> Path:
-    """Create the bilingual Power BI Project (.pbip + SemanticModel + 5-Page Report)."""
+    """Create the English-only, Canva-export-ready Power BI Project (.pbip + SemanticModel + 6-Page Report)."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame([
-        {"lang": "en", "Language": "English"},
-        {"lang": "th", "Language": "ภาษาไทย"},
-    ]).to_csv(OUT_DIR / "ui_lang.csv", index=False, lineterminator="\n")
+    pd.DataFrame([{"lang": "en", "Language": "English"}]).to_csv(OUT_DIR / "ui_lang.csv", index=False, lineterminator="\n")
 
     exec_csv = OUT_DIR / "executive_story.csv"
     pd.DataFrame([
         {
             "step_no": 1,
             "step": "1. Citywide Impact",
-            "headline": "Total traffic falls -5.4% in rain",
-            "evidence": "Motorcycles drop -21.0% (-30.5% in rush hours) across 293 wet camera-hours, masking a car shift.",
-            "step_th": "1. ภาพรวมทั่วกรุงเทพฯ",
-            "headline_th": "ปริมาณรถต่อเฟรมลดลง -5.4% เมื่อฝนตก",
-            "evidence_th": "มอเตอร์ไซค์ลดลง -21.0% (-30.5% ช่วงเร่งด่วน) ใน 293 ชม.กล้องที่ฝนตก",
+            "headline": "Motorcycles plunge -21.0% in rain (-30.5% rush)",
+            "evidence": "Across 293 wet camera-hours (94 cams), cars hold steady (-2.2%), buses -4.3%, trucks +1.9%, total -5.4%; onset hits at t=0 (-24.4%).",
         },
         {
             "step_no": 2,
             "step": "2. Localized Modal Shift",
-            "headline": "Localized rain shifts travel from 2-wheelers to 4-wheelers",
-            "evidence": "Across 15 hours comparing wet vs dry cameras <=3km apart (172 pairs), cars rise +12.6 percentage points.",
-            "step_th": "2. การเปลี่ยนโหมดสู่รถยนต์",
-            "headline_th": "จุดที่ฝนตกมีสัดส่วนรถยนต์เพิ่มขึ้นเทียบจุดแห้งใกล้เคียง",
-            "evidence_th": "เทียบ 15 ชม. ระหว่างกล้องฝนตกกับกล้องแห้งในระยะ <=3 กม. (172 คู่) รถยนต์พุ่ง +12.6 จุดร้อยละ",
+            "headline": "Wet corridors see +12.59 pts higher car share",
+            "evidence": "Same-hour neighbor test <=3 km (15 hrs, 172 pairs) proves commuters shift from 2-wheelers to 4-wheelers during localized rain.",
         },
         {
             "step_no": 3,
-            "step": "3. Sheltering & Station Test",
-            "headline": "Footbridge sheltering & station proximity do not explain congestion",
-            "evidence": "Stationary bikes near shelters shifted only 2.5% dry vs 2.8% wet (sidewalk parking); 20% of denser cams sit near rail.",
-            "step_th": "3. ตรวจสอบจุดหลบฝนและรถไฟฟ้า",
-            "headline_th": "สะพานลอยและสถานีรถไฟฟ้าไม่ได้เป็นสาเหตุหลักของรถติด",
-            "evidence_th": "รถจอดนิ่งใกล้จุดหลบฝนต่างกันเพียง 2.5% vs 2.8%; กล้องที่รถแน่นขึ้นอยู่ใกล้รถไฟฟ้าเพียง 20%",
+            "step": "3. City Pulse Urban Zones",
+            "headline": "Residential zones lose -47% motos vs -28% Business",
+            "evidence": "K-Means weekday traffic shapes + 500 m OSM POIs split Bangkok into 3 zones; short neighborhood trips vanish most in rain.",
         },
         {
             "step_no": 4,
-            "step": "4. Predictive ML & QA",
-            "headline": "Rain is the #1 weather feature for motorcycle prediction",
-            "evidence": "HistGradientBoosting reaches R2=0.83 (total) & 0.75 (moto); BMA 07:00 drop proved to be 1.4 KB blank outage frames.",
-            "step_th": "4. แบบจำลอง ML และคุณภาพข้อมูล",
-            "headline_th": "ปริมาณฝนเป็นตัวแปรอากาศอันดับ 1 ในการทำนายมอเตอร์ไซค์",
-            "evidence_th": "HistGradientBoosting ได้ R2=0.83 (รวม) และ 0.75 (มอเตอร์ไซค์); ภาพช่วง 07:00 น. ที่หายคือไฟล์ขาว 1.4 KB",
+            "step": "4. ML Proof & Vision QA",
+            "headline": "HistGB reaches R2=0.83 total / 0.75 motorcycle",
+            "evidence": "YOLO11s fine-tuned on 100% human-reviewed sets (1,161 train/val + 294 test, MAE 1.94); 598 blank/frozen frames filtered.",
         },
         {
             "step_no": 5,
-            "step": "5. Operational Actions",
-            "headline": "Connect rain alerts to transit feeder & fleet dispatch",
-            "evidence": "Pre-position 4-wheel ride-hailing + BTS/MRT feeder shuttles on high rail-density corridors ahead of 16:00-20:00 rain.",
-            "step_th": "5. แนวทางปฏิบัติการ",
-            "headline_th": "เชื่อมสัญญาณเตือนฝนกับการเสริมรถฟีดเดอร์และรถ 4 ล้อ",
-            "evidence_th": "เตรียมรถฟีดเดอร์ BTS/MRT และรถยนต์รับจ้างรอบสถานีหลักล่วงหน้าก่อนช่วงฝนเย็น 16:00-20:00 น.",
+            "step": "5. Smart-City Actions",
+            "headline": "Pair TMD forecasts with transit & traffic dispatch",
+            "evidence": "Add residential shelters/feeders, keep full traffic police in rain, and pre-stage ride-hailing ahead of 16:00-20:00 storms.",
         },
     ]).to_csv(exec_csv, index=False, lineterminator="\n")
 
@@ -470,6 +565,8 @@ def build_project() -> Path:
     cam_sum["label"] = cam_sum["label"].fillna("no matched rainy hours")
     cam_sum["n_wet_hours"] = cam_sum["n_wet_hours"].fillna(0).astype(int)
     cam_sum.to_csv(OUT_DIR / "camera_summary.csv", index=False, lineterminator="\n")
+
+    _generate_zone_and_compact_csvs()
 
     sm_dir = PBI_DIR / f"{PROJECT_NAME}.SemanticModel"
     rep_dir = PBI_DIR / f"{PROJECT_NAME}.Report"
@@ -500,6 +597,10 @@ def build_project() -> Path:
     tables_spec = [
         ("ui_lang", "ui_lang.csv", UI_LANG_MEASURES_TMDL),
         ("city_effect", "city_effect.csv", KPI_MEASURES_TMDL),
+        ("class_effect", "class_effect.csv", ""),
+        ("rain_onset", "rain_onset.csv", ""),
+        ("zone_summary", "zone_summary.csv", ""),
+        ("zone_curves", "zone_curves.csv", ""),
         ("stratified_effects", "stratified_effects.csv", ""),
         ("rain_timing", "rain_timing.csv", ""),
         ("natural_experiment", "natural_experiment.csv", ""),
@@ -507,10 +608,12 @@ def build_project() -> Path:
         ("camera", "camera.csv", ""),
         ("camera_effect", "camera_effect.csv", ""),
         ("camera_summary", "camera_summary.csv", ""),
+        ("top_cameras", "top_cameras.csv", ""),
         ("camera_hour", "camera_hour.csv", ""),
         ("denser_share", "denser_share.csv", ""),
         ("flood_sensor_hours", "flood_sensor_hours.csv", ""),
         ("ml_metrics", "ml_metrics.csv", ""),
+        ("ml_summary", "ml_summary.csv", ""),
         ("ml_feature_importance", "ml_feature_importance.csv", ""),
         ("correlations", "correlations.csv", ""),
         ("executive_story", "executive_story.csv", STORY_MEASURES_TMDL),
@@ -566,95 +669,104 @@ def build_project() -> Path:
 
     pages = [
         ("page01_summary", "01. Executive Summary", [
-            _header_card(_vid("p1-hdr"), 24, 12, 1020, 52, 1, "H_P1_Title", font_size=18),
-            _slicer_visual(_vid("p1-lang"), 1056, 12, 200, 88, 10),
-            _header_card(_vid("p1-sub"), 24, 66, 1020, 34, 2, "H_P1_Sub", font_size=11),
-            _card_visual(_vid("p1-c1"), 24, 114, 235, 118, 3, "city_effect", "Cameras Analyzed", "T_P1_C1"),
-            _card_visual(_vid("p1-c2"), 273, 114, 235, 118, 4, "city_effect", "Wet Camera-Hours", "T_P1_C2"),
-            _card_visual(_vid("p1-c3"), 522, 114, 235, 118, 5, "city_effect", "Moto Rain Effect %", "T_P1_C3"),
-            _card_visual(_vid("p1-c4"), 771, 114, 235, 118, 6, "city_effect", "Rush Moto Drop %", "T_P1_C4"),
-            _card_visual(_vid("p1-c5"), 1020, 114, 236, 118, 7, "city_effect", "Localized Car Shift (pts)", "T_P1_C5"),
-            _table_visual(_vid("p1-story"), 24, 248, 740, 444, 8, "T_P1_Story", [
-                ("executive_story", "step_no", False),
-                ("executive_story", "Active Step", True),
-                ("executive_story", "Active Headline", True),
-                ("executive_story", "Active Evidence", True),
+            _header_card(_vid("p1-hdr"), 24, 12, 1232, 48, 1, "H_P1_Title", font_size=18),
+            _header_card(_vid("p1-sub"), 24, 62, 1232, 32, 2, "H_P1_Sub", font_size=11),
+            _card_visual(_vid("p1-c1"), 24, 104, 235, 110, 3, "city_effect", "Cameras Analyzed", "T_P1_C1"),
+            _card_visual(_vid("p1-c2"), 273, 104, 235, 110, 4, "city_effect", "Wet Camera-Hours", "T_P1_C2"),
+            _card_visual(_vid("p1-c3"), 522, 104, 235, 110, 5, "city_effect", "Moto Rain Effect %", "T_P1_C3"),
+            _card_visual(_vid("p1-c4"), 771, 104, 235, 110, 6, "city_effect", "Rush Moto Drop %", "T_P1_C4"),
+            _card_visual(_vid("p1-c5"), 1020, 104, 236, 110, 7, "city_effect", "Localized Car Shift (pts)", "T_P1_C5"),
+            _table_visual(_vid("p1-story"), 24, 228, 760, 468, 8, "T_P1_Story", [
+                ("executive_story", "step", False),
+                ("executive_story", "headline", False),
+                ("executive_story", "evidence", False),
             ]),
-            _chart_visual(_vid("p1-bar"), "clusteredColumnChart", 782, 248, 474, 444, 9,
-                          "T_P1_Bar", "city_effect", "cls",
-                          [("city_effect", "effect_pct", False)], "city_effect", "window"),
+            _chart_visual(_vid("p1-bar"), "clusteredColumnChart", 800, 228, 456, 468, 9,
+                          "T_P1_Bar", "class_effect", "cls",
+                          [("class_effect", "effect_pct", False)]),
         ]),
-        ("page02_impact", "02. Rain Effect & Timing", [
-            _header_card(_vid("p2-hdr"), 24, 12, 1020, 54, 1, "H_P2_Title", font_size=16),
-            _slicer_visual(_vid("p2-lang"), 1056, 12, 200, 88, 10),
-            _chart_visual(_vid("p2-eff"), "clusteredBarChart", 24, 106, 608, 286, 2,
+        ("page02_impact", "02. Rain Effect & Onset", [
+            _header_card(_vid("p2-hdr"), 24, 12, 1232, 52, 1, "H_P2_Title", font_size=17),
+            _chart_visual(_vid("p2-eff"), "clusteredBarChart", 24, 78, 608, 304, 2,
                           "T_P2_Eff", "city_effect", "window",
                           [("city_effect", "effect_pct", False)], "city_effect", "cls"),
-            _chart_visual(_vid("p2-time"), "clusteredColumnChart", 648, 106, 608, 286, 3,
+            _chart_visual(_vid("p2-onset"), "clusteredColumnChart", 648, 78, 608, 304, 3,
+                          "T_P2_Onset", "rain_onset", "offset_h",
+                          [("rain_onset", "effect_pct", False)], "rain_onset", "cls"),
+            _chart_visual(_vid("p2-time"), "clusteredColumnChart", 24, 396, 608, 300, 4,
                           "T_P2_Time", "rain_timing", "hour",
                           [("rain_timing", "n_camera_hours", False)], "rain_timing", "day_type"),
-            _chart_visual(_vid("p2-reb"), "lineChart", 24, 404, 608, 292, 4,
-                          "T_P2_Reb", "rebound", "minute",
-                          [("rebound", "ratio", False)], "rebound", "cls"),
-            _chart_visual(_vid("p2-strat"), "clusteredBarChart", 648, 404, 608, 292, 5,
+            _chart_visual(_vid("p2-strat"), "clusteredBarChart", 648, 396, 608, 300, 5,
                           "T_P2_Strat", "stratified_effects", "segment",
                           [("stratified_effects", "effect_pct", False)], "stratified_effects", "cls"),
         ]),
-        ("page03_shift", "03. Modal Shift & Spatial Proof", [
-            _header_card(_vid("p3-hdr"), 24, 12, 1020, 54, 1, "H_P3_Title", font_size=16),
-            _slicer_visual(_vid("p3-lang"), 1056, 12, 200, 88, 10),
-            _chart_visual(_vid("p3-nat"), "clusteredColumnChart", 24, 106, 580, 274, 2,
-                          "T_P3_Nat", "natural_experiment", "cls",
-                          [("natural_experiment", "effect_pct_points", False)]),
-            _chart_visual(_vid("p3-den"), "clusteredBarChart", 620, 106, 636, 274, 3,
-                          "T_P3_Den", "denser_share", "feature",
-                          [("denser_share", "denser_share", False), ("denser_share", "other_share", False)]),
-            _table_visual(_vid("p3-cams"), 24, 394, 740, 300, 4, "T_P3_Cams", [
-                ("camera_summary", "camera_id", False),
-                ("camera_summary", "location_th", False),
-                ("camera_summary", "location_en", False),
-                ("camera_summary", "label", False),
-                ("camera_summary", "effect_pct", False),
-                ("camera_summary", "n_wet_hours", False),
-                ("camera_summary", "rail_dist_m", False),
-            ]),
-            _table_visual(_vid("p3-flood"), 780, 394, 476, 300, 5, "T_P3_Flood", [
-                ("flood_sensor_hours", "station", False),
-                ("flood_sensor_hours", "hour_ts", False),
-                ("flood_sensor_hours", "flood_cm", False),
+        ("page03_zones", "03. City Pulse Urban Zones", [
+            _header_card(_vid("p3-hdr"), 24, 12, 1232, 52, 1, "H_P3_Title", font_size=17),
+            _chart_visual(_vid("p3-curve"), "lineChart", 24, 78, 660, 356, 2,
+                          "T_P3_Curve", "zone_curves", "hour",
+                          [("zone_curves", "ratio_to_mean", False)], "zone_curves", "zone_name"),
+            _chart_visual(_vid("p3-rain"), "clusteredBarChart", 700, 78, 556, 356, 3,
+                          "T_P3_Rain", "zone_summary", "zone_name",
+                          [("zone_summary", "rain_moto_pct", False)]),
+            _table_visual(_vid("p3-tbl"), 24, 450, 1232, 246, 4, "T_P3_Table", [
+                ("zone_summary", "zone_name", False),
+                ("zone_summary", "cameras", False),
+                ("zone_summary", "mean_veh_frame", False),
+                ("zone_summary", "peak_08", False),
+                ("zone_summary", "peak_18", False),
+                ("zone_summary", "rain_moto_pct", False),
+                ("zone_summary", "wet_cams", False),
+                ("zone_summary", "wet_hours", False),
+                ("zone_summary", "top_pois_500m", False),
             ]),
         ]),
-        ("page04_ml", "04. Supervised ML & Drivers", [
-            _header_card(_vid("p4-hdr"), 24, 12, 1020, 52, 1, "H_P4_Title", font_size=16),
-            _slicer_visual(_vid("p4-lang"), 1056, 12, 200, 88, 10),
-            _card_visual(_vid("p4-c1"), 24, 104, 390, 94, 2, "city_effect", "ML Weekend R2 (Baseline)", "T_P4_C1"),
-            _card_visual(_vid("p4-c2"), 430, 104, 390, 94, 3, "city_effect", "Peak Flood Depth (cm)", "T_P4_C2"),
-            _card_visual(_vid("p4-c3"), 836, 104, 420, 94, 4, "city_effect", "Total Rain Effect %", "T_P4_C3"),
-            _chart_visual(_vid("p4-imp"), "clusteredBarChart", 24, 208, 608, 240, 5,
-                          "T_P4_Imp", "ml_feature_importance", "feature",
+        ("page04_shift", "04. Modal Shift & Spatial Proof", [
+            _header_card(_vid("p4-hdr"), 24, 12, 1232, 52, 1, "H_P4_Title", font_size=17),
+            _chart_visual(_vid("p4-nat"), "clusteredColumnChart", 24, 78, 608, 292, 2,
+                          "T_P4_Nat", "natural_experiment", "cls",
+                          [("natural_experiment", "effect_pct_points", False)]),
+            _chart_visual(_vid("p4-den"), "clusteredBarChart", 648, 78, 608, 292, 3,
+                          "T_P4_Den", "denser_share", "feature",
+                          [("denser_share", "denser_share", False), ("denser_share", "other_share", False)]),
+            _table_visual(_vid("p4-cams"), 24, 384, 650, 312, 4, "T_P4_Cams", [
+                ("top_cameras", "camera_id", False),
+                ("top_cameras", "location_en", False),
+                ("top_cameras", "label", False),
+                ("top_cameras", "effect_pct", False),
+                ("top_cameras", "n_wet_hours", False),
+                ("top_cameras", "rail_dist_m", False),
+            ]),
+            _chart_visual(_vid("p4-reb"), "lineChart", 690, 384, 566, 312, 5,
+                          "T_P4_Reb", "rebound", "minute",
+                          [("rebound", "ratio", False)], "rebound", "cls"),
+        ]),
+        ("page05_ml", "05. Supervised ML & Drivers", [
+            _header_card(_vid("p5-hdr"), 24, 12, 1232, 50, 1, "H_P5_Title", font_size=17),
+            _card_visual(_vid("p5-c1"), 24, 74, 396, 88, 2, "city_effect", "ML Weekend R2 (Baseline)", "T_P5_C1"),
+            _card_visual(_vid("p5-c2"), 440, 74, 396, 88, 3, "city_effect", "ML Moto R2 (Baseline)", "T_P5_C2"),
+            _card_visual(_vid("p5-c3"), 856, 74, 400, 88, 4, "city_effect", "YOLO11s Test MAE", "T_P5_C3"),
+            _chart_visual(_vid("p5-imp"), "clusteredBarChart", 24, 174, 608, 260, 5,
+                          "T_P5_Imp", "ml_feature_importance", "feature",
                           [("ml_feature_importance", "importance_mean", False)],
                           "ml_feature_importance", "target"),
-            _chart_visual(_vid("p4-corr"), "clusteredBarChart", 648, 208, 608, 240, 6,
-                          "T_P4_Corr", "correlations", "feature_label",
+            _chart_visual(_vid("p5-corr"), "clusteredBarChart", 648, 174, 608, 260, 6,
+                          "T_P5_Corr", "correlations", "feature_label",
                           [("correlations", "pearson_r", False)],
                           "correlations", "target"),
-            _table_visual(_vid("p4-met"), 24, 460, 1232, 236, 7, "T_P4_Met", [
-                ("ml_metrics", "target", False),
-                ("ml_metrics", "model", False),
-                ("ml_metrics", "split", False),
-                ("ml_metrics", "mae", False),
-                ("ml_metrics", "rmse", False),
-                ("ml_metrics", "r2", False),
-                ("ml_metrics", "roc_auc", False),
+            _table_visual(_vid("p5-met"), 24, 446, 1232, 250, 7, "T_P5_Met", [
+                ("ml_summary", "target", False),
+                ("ml_summary", "model", False),
+                ("ml_summary", "mae", False),
+                ("ml_summary", "rmse", False),
+                ("ml_summary", "r2", False),
             ]),
         ]),
-        ("page05_action", "05. Action & Adaptability", [
-            _header_card(_vid("p5-hdr"), 24, 12, 1020, 54, 1, "H_P5_Title", font_size=18),
-            _slicer_visual(_vid("p5-lang"), 1056, 12, 200, 88, 10),
-            _card_visual(_vid("p5-act1"), 24, 114, 392, 246, 2, "ui_lang", "M_P5_Act1", "T_P5_Act1", font_size=13),
-            _card_visual(_vid("p5-act2"), 444, 114, 392, 246, 3, "ui_lang", "M_P5_Act2", "T_P5_Act2", font_size=13),
-            _card_visual(_vid("p5-act3"), 864, 114, 392, 246, 4, "ui_lang", "M_P5_Act3", "T_P5_Act3", font_size=13),
-            _card_visual(_vid("p5-road"), 24, 376, 1232, 316, 5, "ui_lang", "M_P5_Road", "T_P5_Road", font_size=14),
+        ("page06_action", "06. Actions & Roadmap", [
+            _header_card(_vid("p6-hdr"), 24, 12, 1232, 54, 1, "H_P6_Title", font_size=18),
+            _card_visual(_vid("p6-act1"), 24, 84, 396, 276, 2, "ui_lang", "M_P6_Act1", "T_P6_Act1", font_size=13),
+            _card_visual(_vid("p6-act2"), 442, 84, 396, 276, 3, "ui_lang", "M_P6_Act2", "T_P6_Act2", font_size=13),
+            _card_visual(_vid("p6-act3"), 860, 84, 396, 276, 4, "ui_lang", "M_P6_Act3", "T_P6_Act3", font_size=13),
+            _card_visual(_vid("p6-road"), 24, 378, 1232, 316, 5, "ui_lang", "M_P6_Road", "T_P6_Road", font_size=14),
         ]),
     ]
 

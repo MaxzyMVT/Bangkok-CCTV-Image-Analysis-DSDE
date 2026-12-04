@@ -3,10 +3,10 @@
   "name": "p1_story",
   "position": {
     "x": 24,
-    "y": 248,
+    "y": 228,
     "z": 8,
-    "height": 444,
-    "width": 740,
+    "height": 468,
+    "width": 760,
     "tabOrder": 8
   },
   "visual": {
@@ -23,53 +23,39 @@
                       "Entity": "executive_story"
                     }
                   },
-                  "Property": "step_no"
+                  "Property": "step"
                 }
               },
-              "queryRef": "executive_story.step_no",
-              "nativeQueryRef": "step_no"
+              "queryRef": "executive_story.step",
+              "nativeQueryRef": "step"
             },
             {
               "field": {
-                "Measure": {
+                "Column": {
                   "Expression": {
                     "SourceRef": {
                       "Entity": "executive_story"
                     }
                   },
-                  "Property": "Active Step"
+                  "Property": "headline"
                 }
               },
-              "queryRef": "executive_story.Active Step",
-              "nativeQueryRef": "Active Step"
+              "queryRef": "executive_story.headline",
+              "nativeQueryRef": "headline"
             },
             {
               "field": {
-                "Measure": {
+                "Column": {
                   "Expression": {
                     "SourceRef": {
                       "Entity": "executive_story"
                     }
                   },
-                  "Property": "Active Headline"
+                  "Property": "evidence"
                 }
               },
-              "queryRef": "executive_story.Active Headline",
-              "nativeQueryRef": "Active Headline"
-            },
-            {
-              "field": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "executive_story"
-                    }
-                  },
-                  "Property": "Active Evidence"
-                }
-              },
-              "queryRef": "executive_story.Active Evidence",
-              "nativeQueryRef": "Active Evidence"
+              "queryRef": "executive_story.evidence",
+              "nativeQueryRef": "evidence"
             }
           ]
         }

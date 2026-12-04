@@ -1,0 +1,134 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "p4_cams",
+  "position": {
+    "x": 24,
+    "y": 384,
+    "z": 4,
+    "height": 312,
+    "width": 650,
+    "tabOrder": 4
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "top_cameras"
+                    }
+                  },
+                  "Property": "camera_id"
+                }
+              },
+              "queryRef": "top_cameras.camera_id",
+              "nativeQueryRef": "camera_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "top_cameras"
+                    }
+                  },
+                  "Property": "location_en"
+                }
+              },
+              "queryRef": "top_cameras.location_en",
+              "nativeQueryRef": "location_en"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "top_cameras"
+                    }
+                  },
+                  "Property": "label"
+                }
+              },
+              "queryRef": "top_cameras.label",
+              "nativeQueryRef": "label"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "top_cameras"
+                    }
+                  },
+                  "Property": "effect_pct"
+                }
+              },
+              "queryRef": "top_cameras.effect_pct",
+              "nativeQueryRef": "effect_pct"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "top_cameras"
+                    }
+                  },
+                  "Property": "n_wet_hours"
+                }
+              },
+              "queryRef": "top_cameras.n_wet_hours",
+              "nativeQueryRef": "n_wet_hours"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "top_cameras"
+                    }
+                  },
+                  "Property": "rail_dist_m"
+                }
+              },
+              "queryRef": "top_cameras.rail_dist_m",
+              "nativeQueryRef": "rail_dist_m"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ui_lang"
+                    }
+                  },
+                  "Property": "T_P4_Cams"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

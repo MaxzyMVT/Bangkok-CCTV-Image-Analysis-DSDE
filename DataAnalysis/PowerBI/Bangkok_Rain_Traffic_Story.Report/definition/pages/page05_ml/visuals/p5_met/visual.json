@@ -1,0 +1,120 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "p5_met",
+  "position": {
+    "x": 24,
+    "y": 446,
+    "z": 7,
+    "height": 250,
+    "width": 1232,
+    "tabOrder": 7
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_summary"
+                    }
+                  },
+                  "Property": "target"
+                }
+              },
+              "queryRef": "ml_summary.target",
+              "nativeQueryRef": "target"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_summary"
+                    }
+                  },
+                  "Property": "model"
+                }
+              },
+              "queryRef": "ml_summary.model",
+              "nativeQueryRef": "model"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_summary"
+                    }
+                  },
+                  "Property": "mae"
+                }
+              },
+              "queryRef": "ml_summary.mae",
+              "nativeQueryRef": "mae"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_summary"
+                    }
+                  },
+                  "Property": "rmse"
+                }
+              },
+              "queryRef": "ml_summary.rmse",
+              "nativeQueryRef": "rmse"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_summary"
+                    }
+                  },
+                  "Property": "r2"
+                }
+              },
+              "queryRef": "ml_summary.r2",
+              "nativeQueryRef": "r2"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ui_lang"
+                    }
+                  },
+                  "Property": "T_P5_Met"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

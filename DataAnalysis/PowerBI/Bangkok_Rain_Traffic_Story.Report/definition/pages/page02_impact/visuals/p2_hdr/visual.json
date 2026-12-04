@@ -5,8 +5,8 @@
     "x": 24,
     "y": 12,
     "z": 1,
-    "height": 54,
-    "width": 1020,
+    "height": 52,
+    "width": 1232,
     "tabOrder": 1
   },
   "visual": {
@@ -53,7 +53,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "16D"
+                  "Value": "17D"
                 }
               }
             },

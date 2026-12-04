@@ -33,6 +33,14 @@ table city_effect
 		formatString: 0.00
 		lineageTag: 1e737c1b-aade-5206-9c63-09e3fa8e506f
 
+	measure 'ML Moto R2 (Baseline)' = CALCULATE(MAX(ml_metrics[r2]), ml_metrics[target] = "motorcycle (with camera baseline)", ml_metrics[split] = "temporal_aug30_31", ml_metrics[model] = "HistGradientBoosting")
+		formatString: 0.00
+		lineageTag: a347656e-ad90-5b52-814b-f9c535c0987a
+
+	measure 'YOLO11s Test MAE' = 1.94
+		formatString: 0.00" veh"
+		lineageTag: 7869fa83-73f3-5a06-91dd-3e2d0e219d95
+
 	measure 'Peak Flood Depth (cm)' = MAX(flood_sensor_hours[flood_cm])
 		formatString: 0.0" cm"
 		lineageTag: 7311dfaf-cc32-5311-8c2a-0370f8d1fc09

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "p3_curve",
+  "position": {
+    "x": 24,
+    "y": 78,
+    "z": 2,
+    "height": 356,
+    "width": 660,
+    "tabOrder": 2
+  },
+  "visual": {
+    "visualType": "lineChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_curves"
+                    }
+                  },
+                  "Property": "hour"
+                }
+              },
+              "queryRef": "zone_curves.hour",
+              "nativeQueryRef": "hour",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "zone_curves"
+                        }
+                      },
+                      "Property": "ratio_to_mean"
+                    }
+                  },
+                  "Function": 1
+                }
+              },
+              "queryRef": "Avg(zone_curves.ratio_to_mean)",
+              "nativeQueryRef": "ratio_to_mean"
+            }
+          ]
+        },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_curves"
+                    }
+                  },
+                  "Property": "zone_name"
+                }
+              },
+              "queryRef": "zone_curves.zone_name",
+              "nativeQueryRef": "zone_name"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ui_lang"
+                    }
+                  },
+                  "Property": "T_P3_Curve"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

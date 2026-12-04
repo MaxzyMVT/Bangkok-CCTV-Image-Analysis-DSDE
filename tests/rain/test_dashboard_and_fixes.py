@@ -148,6 +148,12 @@ class NetworkAndPowerBITests(unittest.TestCase):
             sm_def / "tables" / "ui_lang.tmdl",
             sm_def / "tables" / "camera_summary.tmdl",
             sm_def / "tables" / "city_effect.tmdl",
+            sm_def / "tables" / "class_effect.tmdl",
+            sm_def / "tables" / "rain_onset.tmdl",
+            sm_def / "tables" / "zone_summary.tmdl",
+            sm_def / "tables" / "zone_curves.tmdl",
+            sm_def / "tables" / "top_cameras.tmdl",
+            sm_def / "tables" / "ml_summary.tmdl",
             sm_def / "tables" / "ml_metrics.tmdl",
         ):
             self.assertTrue(req.exists(), f"Missing SemanticModel file: {req}")
@@ -165,15 +171,12 @@ class NetworkAndPowerBITests(unittest.TestCase):
 
         rep_def = pb_dir / "Bangkok_Rain_Traffic_Story.Report" / "definition"
         pages = json.loads((rep_def / "pages" / "pages.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(pages["pageOrder"]), 5)
+        self.assertEqual(len(pages["pageOrder"]), 6)
         for pid in pages["pageOrder"]:
             page_json = json.loads((rep_def / "pages" / pid / "page.json").read_text(encoding="utf-8"))
             self.assertEqual(page_json["name"], pid)
             slicer_vis = list((rep_def / "pages" / pid / "visuals").glob("*_lang/visual.json"))
-            self.assertEqual(len(slicer_vis), 1, f"Missing language slicer on {pid}")
-            sj = json.loads(slicer_vis[0].read_text(encoding="utf-8"))
-            self.assertEqual(sj["visual"]["visualType"], "slicer")
-            self.assertEqual(sj["visual"]["syncGroup"]["groupName"], "LangSync")
+            self.assertEqual(len(slicer_vis), 0, f"Unexpected language slicer on {pid}")
 
         visual_files = list((rep_def / "pages").rglob("visual.json"))
         self.assertGreaterEqual(len(visual_files), 35)
@@ -181,10 +184,11 @@ class NetworkAndPowerBITests(unittest.TestCase):
             self.assertLess(len(str(vf)), 255, f"Windows MAX_PATH risk: {vf}")
             vjson = json.loads(vf.read_text(encoding="utf-8"))
             self.assertIn("visual", vjson)
+            self.assertNotEqual(vjson["visual"].get("visualType"), "slicer")
 
         story_csv = (ROOT / "DataAnalysis" / "output" / "executive_story.csv").read_text(encoding="utf-8")
         self.assertIn("Localized Modal Shift", story_csv)
-        self.assertIn("การเปลี่ยนโหมดสู่รถยนต์", story_csv)
+        self.assertIn("City Pulse Urban Zones", story_csv)
         for forbidden in ("hackathon", "storytelling", "story arc"):
             self.assertNotIn(forbidden, story_csv.lower())
 

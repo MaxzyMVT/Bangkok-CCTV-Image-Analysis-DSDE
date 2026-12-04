@@ -1,0 +1,50 @@
+table class_effect
+	lineageTag: 082da68f-1a57-5a42-b45f-386b7181cf6d
+
+	column cls
+		dataType: string
+		lineageTag: 2d3c119a-e834-5bd9-a7f4-fb16a5d0581c
+		summarizeBy: none
+		sourceColumn: cls
+
+	column effect_pct
+		dataType: double
+		lineageTag: 70fc12e8-3cf9-5004-a589-2bd64f210f4b
+		summarizeBy: average
+		sourceColumn: effect_pct
+
+	column ci_low
+		dataType: double
+		lineageTag: 8aec1424-9334-524a-9faa-d13508f90c75
+		summarizeBy: average
+		sourceColumn: ci_low
+
+	column ci_high
+		dataType: double
+		lineageTag: 8ba45ff5-d73d-5ad1-963a-16d7d99027c4
+		summarizeBy: average
+		sourceColumn: ci_high
+
+	column n_cameras
+		dataType: int64
+		lineageTag: 7af3f100-fa75-532d-8aa0-74bc736181a7
+		summarizeBy: average
+		sourceColumn: n_cameras
+
+	column n_wet_hours
+		dataType: int64
+		lineageTag: 578375de-8a3e-5e72-b552-1ef7639a47de
+		summarizeBy: average
+		sourceColumn: n_wet_hours
+
+	partition class_effect_src = m
+		mode: import
+		source =
+			let
+				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCkWOzQqDMBCE74Jvslnczf/TiF3SKtWmxIj07Zv20J5mYL5hRtYd0vWapI5PqSDLuObzI/Nym+ExyrSlMu3NnamOcz7K3ndbrrnIS9YEigeMgbgZj4YdKDKo42AgGuCo+06m0kJkY1ro0AwmACN57X/I5dhBtRp9+xZdiBqIMLJ2P6iWQ+5AGNxgv7McLGiNLpL9Q7lOKyiLOlgCFdB5bkronf9fegPOuX7B9QAAAA==", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=6, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"cls", type text}, {"effect_pct", type number}, {"ci_low", type number}, {"ci_high", type number}, {"n_cameras", Int64.Type}, {"n_wet_hours", Int64.Type}})
+			in
+				#"Changed Type"
+
+		annotation PBI_ResultType = Table

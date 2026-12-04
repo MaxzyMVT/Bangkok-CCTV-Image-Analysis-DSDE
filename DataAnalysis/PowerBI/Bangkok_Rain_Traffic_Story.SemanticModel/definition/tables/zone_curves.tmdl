@@ -1,0 +1,32 @@
+table zone_curves
+	lineageTag: 2229f3c0-d6a8-5e63-9ed7-7880a054cb9e
+
+	column hour
+		dataType: int64
+		lineageTag: a804b987-815e-53aa-9042-c422dde2a43f
+		summarizeBy: none
+		sourceColumn: hour
+
+	column zone_name
+		dataType: string
+		lineageTag: 853c582f-4c1c-5acb-b324-151cb442cdef
+		summarizeBy: none
+		sourceColumn: zone_name
+
+	column ratio_to_mean
+		dataType: double
+		lineageTag: 772fb61a-3afe-50e0-960b-23e8dbc6b12f
+		summarizeBy: average
+		sourceColumn: ratio_to_mean
+
+	partition zone_curves_src = m
+		mode: import
+		source =
+			let
+				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCo2UTU/EIBCG7/wKjpo0lRlggON632j8A5uaJbHRbZN+JMZfL9OTh2Xw/D4Z6LxP+Zj3pfuZp3yZhlvulmEb58s2X255mBR10Ou3vI7XPG3j8KUfTmf9mofPx870yatQz6E3GFSUAItRJQkAlxQY8YwACkCcoQDFCd4rsCLhygwnzyiEF2/hSQFJBNqgQNynNeWUKDZCUUGSCHJeoZEID6QQJMIZKmJgr5/3dZzyuuonfR6/87Vkodwx1LKypVjJUqCiQi2LbEEtRBbgXsi9ILdfCwMXXwl5rKuFibju+yEgctP3Q8Sj5EqYEvdbCR1ytZUllLFoqmu3XGglDK50aXv9sm/v8z5d9WnZ8nJU/vpHCiqtNimyrhTcxGL5lNTGAv8y5h8cEhvQ5iKxDO3rEbEXTS7B8Sy0OTwehwZXrLKWxWlyDpAdanDYQ/CsU3NecoHNanKQkCVrW5COB6TtlHPqF/zRJD59BgAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=3, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"hour", Int64.Type}, {"zone_name", type text}, {"ratio_to_mean", type number}})
+			in
+				#"Changed Type"
+
+		annotation PBI_ResultType = Table

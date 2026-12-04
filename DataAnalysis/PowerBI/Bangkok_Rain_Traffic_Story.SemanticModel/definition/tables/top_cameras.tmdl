@@ -1,0 +1,50 @@
+table top_cameras
+	lineageTag: f2091c68-6acc-54a5-872b-fe31abe330e3
+
+	column camera_id
+		dataType: int64
+		lineageTag: 8dbe9491-3d52-5b12-9f43-3976d342c555
+		summarizeBy: none
+		sourceColumn: camera_id
+
+	column location_en
+		dataType: string
+		lineageTag: 2052a828-3d8c-50d7-8366-a8f558ff120b
+		summarizeBy: none
+		sourceColumn: location_en
+
+	column label
+		dataType: string
+		lineageTag: dc5eb8e4-dce1-5e66-823f-2b7465877b96
+		summarizeBy: none
+		sourceColumn: label
+
+	column effect_pct
+		dataType: double
+		lineageTag: 6466c440-96c7-5a93-b599-53fd7c80fa91
+		summarizeBy: average
+		sourceColumn: effect_pct
+
+	column n_wet_hours
+		dataType: int64
+		lineageTag: 8e08f62e-0cec-551f-b413-cf77bc5ab8d6
+		summarizeBy: average
+		sourceColumn: n_wet_hours
+
+	column rail_dist_m
+		dataType: int64
+		lineageTag: 0eb9bf7d-27ab-59b3-b71e-752eca6cab69
+		summarizeBy: average
+		sourceColumn: rail_dist_m
+
+	partition top_cameras_src = m
+		mode: import
+		source =
+			let
+				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCm2RT2vcMBDF7/4UQ86KsfzfvXVLC6FtEta59GRm5dlYrD1aZDkl3z5jh8B204sQ4s3vvXkyOJHHzvZqdAaDddwRqxEPNCo6HsmE7myC4u4vhW5wi5+VRzt2vZ1DN0WNLpRxzKKD3e+vxoQXtTBug9SrLE5UqdI8jXRSleqHc+Hgbf9MwIQeWmfhaXAU5EQLqQbHsMdgBjwPfqET7B32l8AizldgUURF06h28TjjCe44kJ9FIfEv1WWciTqvqyhL1Q75Gf5Y2C/0zwCspo8DhRPONH1y1OkGKfI6SovkvyuswxL5sHgLWf2B+3jZgGYU8axu01wayVVal5HOSq3uGI7ecQB3lA4IJOTp/S4lI/dfYPfwtBJbnKAlvqJlcSU03dRJpJv8U7jvHDyyIQhuC/rN8QutZrJ065YwCDYMzl9hdR2ngi0qHVWJurlfURKIUVby4T3j43IYrRHidEZ+hV92smtbu9VvgK3rn8PC8o1uus5/c9nvra42N1miiN4AHSpQLY4CAAA=", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=6, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"camera_id", Int64.Type}, {"location_en", type text}, {"label", type text}, {"effect_pct", type number}, {"n_wet_hours", Int64.Type}, {"rail_dist_m", Int64.Type}})
+			in
+				#"Changed Type"
+
+		annotation PBI_ResultType = Table

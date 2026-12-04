@@ -1,0 +1,49 @@
+hour,zone_name,ratio_to_mean
+6,1. Residential (AM Peak),0.95
+7,1. Residential (AM Peak),1.027
+8,1. Residential (AM Peak),1.328
+9,1. Residential (AM Peak),1.149
+10,1. Residential (AM Peak),1.071
+11,1. Residential (AM Peak),1.1
+12,1. Residential (AM Peak),1.055
+13,1. Residential (AM Peak),1.041
+14,1. Residential (AM Peak),1.051
+15,1. Residential (AM Peak),1.156
+16,1. Residential (AM Peak),1.237
+17,1. Residential (AM Peak),1.301
+18,1. Residential (AM Peak),0.968
+19,1. Residential (AM Peak),0.645
+20,1. Residential (AM Peak),0.516
+21,1. Residential (AM Peak),0.406
+6,2. Business / Mixed,0.701
+7,2. Business / Mixed,0.751
+8,2. Business / Mixed,0.976
+9,2. Business / Mixed,0.978
+10,2. Business / Mixed,0.972
+11,2. Business / Mixed,1.052
+12,2. Business / Mixed,1.057
+13,2. Business / Mixed,1.072
+14,2. Business / Mixed,1.096
+15,2. Business / Mixed,1.122
+16,2. Business / Mixed,1.227
+17,2. Business / Mixed,1.299
+18,2. Business / Mixed,1.242
+19,2. Business / Mixed,0.927
+20,2. Business / Mixed,0.753
+21,2. Business / Mixed,0.774
+6,3. Outbound Arterial (PM Peak),0.56
+7,3. Outbound Arterial (PM Peak),0.634
+8,3. Outbound Arterial (PM Peak),0.842
+9,3. Outbound Arterial (PM Peak),0.756
+10,3. Outbound Arterial (PM Peak),0.726
+11,3. Outbound Arterial (PM Peak),0.786
+12,3. Outbound Arterial (PM Peak),0.866
+13,3. Outbound Arterial (PM Peak),0.911
+14,3. Outbound Arterial (PM Peak),0.921
+15,3. Outbound Arterial (PM Peak),1.033
+16,3. Outbound Arterial (PM Peak),1.412
+17,3. Outbound Arterial (PM Peak),2.175
+18,3. Outbound Arterial (PM Peak),1.947
+19,3. Outbound Arterial (PM Peak),1.192
+20,3. Outbound Arterial (PM Peak),0.696
+21,3. Outbound Arterial (PM Peak),0.544

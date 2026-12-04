@@ -2,12 +2,12 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
   "name": "p2_time",
   "position": {
-    "x": 648,
-    "y": 106,
-    "z": 3,
-    "height": 286,
+    "x": 24,
+    "y": 396,
+    "z": 4,
+    "height": 300,
     "width": 608,
-    "tabOrder": 3
+    "tabOrder": 4
   },
   "visual": {
     "visualType": "clusteredColumnChart",

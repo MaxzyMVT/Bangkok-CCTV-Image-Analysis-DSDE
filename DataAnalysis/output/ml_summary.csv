@@ -1,0 +1,7 @@
+target,model,mae,rmse,r2
+total (with camera baseline),Ridge,1.357,1.999,0.849
+total (with camera baseline),HistGradientBoosting,1.446,2.121,0.83
+total (with camera baseline),RandomForest,1.532,2.216,0.814
+motorcycle (with camera baseline),HistGradientBoosting,0.523,0.799,0.754
+motorcycle (with camera baseline),Ridge,0.554,0.831,0.733
+motorcycle (with camera baseline),RandomForest,0.565,0.86,0.714

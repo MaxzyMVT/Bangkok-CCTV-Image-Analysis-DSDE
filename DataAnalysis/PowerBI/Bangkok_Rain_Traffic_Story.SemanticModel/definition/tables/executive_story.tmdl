@@ -1,13 +1,13 @@
 table executive_story
 	lineageTag: 50cb9e0e-4618-5b3a-8ec1-6a66426bc51b
 
-	measure 'Active Step' = IF(SELECTEDVALUE(ui_lang[lang], "en") = "th", MAX(executive_story[step_th]), MAX(executive_story[step]))
+	measure 'Active Step' = MAX(executive_story[step])
 		lineageTag: 793932fe-abe8-5672-b872-70c4a17ecd4e
 
-	measure 'Active Headline' = IF(SELECTEDVALUE(ui_lang[lang], "en") = "th", MAX(executive_story[headline_th]), MAX(executive_story[headline]))
+	measure 'Active Headline' = MAX(executive_story[headline])
 		lineageTag: 5cdefead-d72d-5227-9bab-75e93d6a3944
 
-	measure 'Active Evidence' = IF(SELECTEDVALUE(ui_lang[lang], "en") = "th", MAX(executive_story[evidence_th]), MAX(executive_story[evidence]))
+	measure 'Active Evidence' = MAX(executive_story[evidence])
 		lineageTag: 2747469f-7ed4-5b77-9eb1-1888e3d7a927
 
 	column step_no
@@ -34,31 +34,13 @@ table executive_story
 		summarizeBy: none
 		sourceColumn: evidence
 
-	column step_th
-		dataType: string
-		lineageTag: 9d458ed3-430e-5127-85e4-b413ea0db877
-		summarizeBy: none
-		sourceColumn: step_th
-
-	column headline_th
-		dataType: string
-		lineageTag: 4e4cd364-8d36-530f-b7db-132436e4d470
-		summarizeBy: none
-		sourceColumn: headline_th
-
-	column evidence_th
-		dataType: string
-		lineageTag: 5108076a-4afa-5518-8c91-3a243500000d
-		summarizeBy: none
-		sourceColumn: evidence_th
-
 	partition executive_story_src = m
 		mode: import
 		source =
 			let
-				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCoVWXU8bRxR951dcpSLCynprL5CkTfMAkZpWDWqb8B4t6zFesd6xdgYIfYopkmmaqg8xjSBKUrAsKqKoQEK7/jf7U3rvnZ31R4mQEN6duXPnzjlnzl2lRetxLB2Fv05D+LUojIUjNsKaiAPBw491o5ihZzuJz1NVp+rCvVBvbeIYfNts+YF2lqX2I9CJX6+HAdT9KFJQnnfnpiGMIfHD2Lm2JLVMgq0gEgpqiWxB2au6lWmYKc9W3HkTuK4a0JDriSqBHyRSKfC+mIVNoSHwmyLxyzzpQNNXa2G8Cj6OJ6AaYV2716iuLP0zS8+z9E2W9rL0OEsPs/Rllp5lg11+bfN4mqWdbPCUpzDybydLX/HER16A61/w6x9Zuscr33P0Wx7EgH6Wdvl/Jz8kT+PEv3l0+jpL92lx2nZ4wiTY47leNnieDXay9Ncs3aHnsXzjoGTpM1u6qbjHrx1akI/vl3D7n/GXsaIF6aHLJ+1ng194xw6f9IJXDCub8hzPhQcy8KPwJ1GDJVlDDh8RmM5wlMgzCCvid0NEUE9kE7zyZkOISCQ4LGGueHOuLRjmqvOGSggkaiQhuojIDWJ/K+dTwVd3Z9ea4GOAhpnqLQ9afoj0O0SsgiRUAm5UPfcmtEQSiFj7qwJaMoy1QsI9IrzNhPUYnVeMojnoER10sJ2l75gBBPgkSwc8Zag9ypEYPEeOdlkV3UuB4vUXvP4sT2Sx/38uruMNSYlicCFW8A8TsW8ld8HxB8NNB22qkmI6TKXljuJ3bHzHmVhPCOd0A9dxymc95o3PmfUJEYweqc2HOZiMmSxl32bGHU+JLYM4bslscX0EagkugYJwSI1gcxZHgO7ZTY+YtNOpWWfWRfmJSAtWy3V4pH0dyhiWhdLO11LqlSSsoQDUaJDKg1qJfBI20ZegJiGWGsSTVkTiDWS8igkwxskT+ijAlXANjSgW7B+cThmZo+ZlHG2BR/ePpIqK9dzb06zeGYWmt+lHa6jThCyodAc8vK+yDmiQSiQkbEwUapMab0/k0rkYdmNJu6yk92MKIOL6PMIcDdoGkxxTMou39EeInTu8/pTRPWew+zmOw2UnTIWZvbg0C78eEjn00LVye5UNOrzqhGOecmV7XKUp8Yz537aSsi5J1tl17LsxwS4n+pg71qiwP3Xu3G4L8Z7ZW/OmuAWGl5yTO/BpozNnbnOGXU4+chNz3bEdjBV2KVITBVSmp+acORd+SEQtDHS4IWDpASrxxwXnIQkuREtsCPisipLx8SmBOv6uJwLqMoFm0QdRsiYBKvObUOn7iV8L0eMWpUS5orgT4QcNVOlD727FvT0LM5rabAm3qri35mGGUqEAF5cWoHLry0rF9FW8CBsoYnTlFQFVdw6+W4SVyI/XQK6zf9YTNF/l0hEYoAMrxQ9WSh060IicdpiuFyPdddtCfkgopv1LW+hrS1+hqj3m9JhTm/j3HGxM/C9+ZdJJG2dscmB9yBo9UfyBR86ZkSva6+XQFqofglt8MpSGR8+BvnKT0p3RT49hz855wWrJAgptvrO179A3A2U2iuuza27z7HHO3dS8M+/C99j/jHdFsMCSUc49Gcci0KZF+9h8Nfdi7NIxGVBdiBpq7zrUI4HWVQtVy9dBw0HZllsSI8g188aNnbYmyg10KwLnBiwuP/p86eGyzaEa61rThxuuaISrDfa1Mjke+W0gE1wu0UB9+mgkM6zexGOXvQodnspz6Qz5bSRgXtpLjiL4nUVzwHwbI8mZNg3v2chn1aFtwr/xH6ssJ4VhpOyvrViK9lZ8HpyMKNQY1Vu+1l2e7Y4wO+a/MAeFxzh2v541hCtyFVBOmvpYo+zZcndzz8m91XSJCTcfNeL+8POQxvft8raFbH/sE3J4JY/MlRxjimQ69R+A79zMHwwAAA==", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=7, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCk1TW0/cOBR+51ccIU3FCCckmaQwS3mA3dUuKiNo6UXdl8okJ9iaxI58HEbw6/sZWrYvsXwcn/PdLJGn784rwaoM626wjhU/2I5dy3ulKnP608bHHQp0OU66jWrjow/tYzuw0DTM7p4pq8q8WJB1FDQ+B9mqyJsFhVnMUu2ft8GLULVe0Y4jtXrkoDPj5yB0sK5TQZYKC/bGDx0Bje4e0abKqwVO7mbBrKzOVwtFMcztVuiwzNdp56MeKGvyenFK3gn6GxuFdKR4VqQWNY6W+f5epaqcrnyrB/vEHW18h4u3xvZRfU2ofAi284AgzOhe5c2aJnQy9t5wSOhIjA6s9m9B4Bk+OcbhnQ8UWSK9O1vRdqSDsiETRFF5XNGkbZAlTcE/gELrx3GOnIakwdQHP1KV7QzzkKrRU/3/rpuDdfc0vGJO4oLJSq1eXKGbeRCmz+FOO/rPOxb1kSV5Fy3IPaUKruOXrD5e0AjjhB6gZHWyoItZ4LWIep9tWDuBN7zt9CME1n1v28R2wv1DaoqCRrq+3dDN9SWgT4ONdKHd/dZv4TlAr15mneKOD/FVFuN9h3Z2wlTtrBhAgE4/Y5Lv1arOaXNFN8H7nt7QFyvWO/pwrv61Ev+5oMC6NcDwsTor8pPVT7ePqMiPm2c6LzlU+9+ur67LUqgHpSzODmKhUVkglGYetcsCMs07lJEQpA7BflsmptYdPaDlIdJZP7uoaHP+NyFc9fKUmvUJ3Q3abY/g1BM7GAbv05gBLnIHMxrV5HQ76hCzZ0vO2wgOom5gPH3a/EW9D9xqwdSdjSbNdAL93rzq3FmZdGwNHkoHj38zUAynOXLUM3ecIrVlnqifh+H19uQH2/IvTRVp1yFtnEnUeJiINKKq7ZCCpNMDJyhdvv2jKLKqwBdvzYdRQOQHkuwMxAsEAAA=", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"step_no", Int64.Type}, {"step", type text}, {"headline", type text}, {"evidence", type text}, {"step_th", type text}, {"headline_th", type text}, {"evidence_th", type text}})
+				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"step_no", Int64.Type}, {"step", type text}, {"headline", type text}, {"evidence", type text}})
 			in
 				#"Changed Type"
 
