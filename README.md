@@ -1,6 +1,11 @@
 # Bangkok CCTV Image Analysis & Urban Mobility Intelligence Platform
 
-An end-to-end **Data Engineering, Computer Vision, Machine Learning, and Business Intelligence** platform analyzing traffic dynamics across **100 Bangkok Metropolitan Administration (BMA) CCTV cameras** (`61,319` frames, 25–31 August 2026), correlated with **BMA rain/flood gauges**, **188 rapid transit stations (BTS/MRT/ARL/SRT)**, **Traffy Fondue citizen complaints**, **FM91 traffic news**, **Open-Meteo / METAR weather**, and **OpenStreetMap urban infrastructure**.
+An end-to-end **Data Engineering, Computer Vision, Machine Learning, and Business Intelligence** platform that measures how rain, rail access, and urban infrastructure shape traffic on Bangkok's roads.
+
+- **Core dataset:** `61,319` snapshots from **100 Bangkok Metropolitan Administration (BMA) CCTV cameras**, captured 06:00–21:00 daily over 7 days (25–31 August 2026).
+- **Vision:** a fine-tuned **YOLO11s** detector counts cars, motorcycles, buses, trucks, and bicycles in every frame.
+- **Context sources:** **BMA rain/flood gauges**, **188 rapid transit stations (BTS/MRT/ARL/SRT)**, **Traffy Fondue citizen complaints**, **FM91 traffic news**, **Open-Meteo / METAR weather**, and **OpenStreetMap urban infrastructure**.
+- **Outputs:** a **PyDuckLake** Bronze → Silver → Gold lakehouse feeding a **Streamlit** analytics app, a **Power BI** report, and supervised ML models.
 
 ---
 
