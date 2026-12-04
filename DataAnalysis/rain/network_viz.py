@@ -514,7 +514,7 @@ def plot_degree_distribution(G: nx.Graph, log_log: bool = False) -> plt.Figure:
     return fig
 
 
-SPATIAL_MAP_VERSION = 4
+SPATIAL_MAP_VERSION = 5
 
 
 def _darken_hex(hex_color: str, factor: float = 0.58) -> str:
@@ -612,34 +612,31 @@ def plot_spatial_network_map(
 
     cent_lookup = cent_df.set_index("Node")
 
-    # 2. BTS / MRT Station nodes (drawn underneath, subtle darkened community color)
+    # 2. BTS / MRT Station nodes (drawn underneath as true geometric ◆ diamonds in darkened community color)
     rail_nodes = [n for n in H if H.nodes[n].get("kind") == "rail" and H.nodes[n].get("lat") is not None]
     if rail_nodes:
-        rails_by_color: Dict[str, list] = {}
-        for n in rail_nodes:
-            rails_by_color.setdefault(node_color.get(n, "#fbbf24"), []).append(n)
-
+        d_deg = 0.00055  # ~60m half-diagonal diamond
         first_rail = True
-        for r_hex, r_list in rails_by_color.items():
+        for n in rail_nodes:
+            rlat, rlon = H.nodes[n]["lat"], H.nodes[n]["lon"]
+            r_hex = node_color.get(n, "#fbbf24")
             dark_hex = _darken_hex(r_hex, 0.55)
-            rlats = [H.nodes[n]["lat"] for n in r_list]
-            rlons = [H.nodes[n]["lon"] for n in r_list]
-            r_hover = []
-            for n in r_list:
-                comm_txt = f"<br>Community: #{communities[n]}" if communities and n in communities else ""
-                r_hover.append(f"<b>◆ {n}</b>{comm_txt}<br>Connected cameras: {H.degree(n)}")
+            comm_txt = f"<br>Community: #{communities[n]}" if communities and n in communities else ""
+            hover_txt = f"<b>◆ {n}</b>{comm_txt}<br>Connected cameras: {H.degree(n)}"
 
             fig.add_trace(
                 go.Scattermap(
-                    lat=rlats,
-                    lon=rlons,
-                    mode="markers",
+                    lat=[rlat + d_deg, rlat, rlat - d_deg, rlat, rlat + d_deg],
+                    lon=[rlon, rlon + d_deg, rlon, rlon - d_deg, rlon],
+                    mode="lines",
+                    fill="toself",
+                    fillcolor=dark_hex,
+                    line=dict(width=1.4, color="#ffffff"),
                     name="◆ BTS / MRT Stations",
                     legendgroup="rail",
                     showlegend=first_rail,
-                    marker=dict(size=12, color=dark_hex, opacity=0.88),
-                    text=r_hover,
-                    hovertemplate="%{text}<extra></extra>",
+                    text=hover_txt,
+                    hoverinfo="text",
                 )
             )
             first_rail = False

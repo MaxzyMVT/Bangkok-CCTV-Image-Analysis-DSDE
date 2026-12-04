@@ -747,7 +747,7 @@ def render_dashboard() -> None:
 
         st.subheader(tr("net_spatial_hdr", lang))
         st.caption(tr("net_spatial_cap", lang))
-        if getattr(nv, "SPATIAL_MAP_VERSION", 0) < 4:
+        if getattr(nv, "SPATIAL_MAP_VERSION", 0) < 5:
             import importlib
             importlib.reload(nv)
         fig_spatial_net = nv.plot_spatial_network_map(
