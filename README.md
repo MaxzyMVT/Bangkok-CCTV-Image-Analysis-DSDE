@@ -9,37 +9,42 @@ An end-to-end **Data Engineering, Computer Vision, Machine Learning, and Busines
 
 ---
 
-## Requirements
-
-| Requirement | Version / Notes |
-| :--- | :--- |
-| **OS** | Windows, macOS, or Linux (Power BI Desktop is Windows-only) |
-| **Python** | 3.11 (via [Conda](https://docs.conda.io/) or venv) |
-| **Git** | Any recent version |
-| **GPU** *(optional)* | NVIDIA GPU with CUDA speeds up YOLO11s inference; the code falls back to CPU automatically |
-| **Browser** | Chromium (installed by Playwright) for the web scrapers |
-| **Power BI Desktop** *(optional)* | Needed only to open the `.pbip` report |
-| **Dataset** | CCTV frames are downloaded from Google Drive by `DataEngineering/dataset_downloader.py` (uses `gdown`) |
-
-Python packages are listed in the install step below and in [`DataAnalysis/requirements-dashboard.txt`](DataAnalysis/requirements-dashboard.txt).
-
----
-
 ## Installation & Quickstart
 
-### 1. Clone & Environment Setup
+### 1. Clone the Repository
 ```bash
 git clone https://github.com/MaxzyMVT/Bangkok-CCTV-Image-Analysis-DSDE.git
 cd Bangkok-CCTV-Image-Analysis-DSDE
+```
 
+### 2. Environment Setup
+Create a Python 3.11 environment with **either** option below.
+
+**Option A — With Conda**
+```bash
 conda create -n dsde python=3.11 -y
 conda activate dsde
+```
+
+**Option B — Without Conda (venv)**
+```bash
+python -m venv .venv
+
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
+
+# macOS / Linux
+source .venv/bin/activate
+```
+
+Then install the dependencies (same for both options):
+```bash
 pip install ultralytics opencv-python-headless pillow requests gdown beautifulsoup4 lxml selenium playwright duckdb pyducklake pytz
 pip install -r DataAnalysis/requirements-dashboard.txt
 python -m playwright install chromium
 ```
 
-### 2. Initialize PyDuckLake & Run Analytics / ML Pipelines
+### 3. Initialize PyDuckLake & Run Analytics / ML Pipelines
 ```bash
 # 1. Build Bronze -> Silver -> Gold lakehouse from local raw CSVs (add --scrape to re-fetch missing sources)
 python DataEngineering/lakehouse_pipeline.py
@@ -49,7 +54,7 @@ python -m DataAnalysis.rain.run_all
 python DataAnalysis/rain/ml_model.py
 ```
 
-### 3. Launch Applications & Dashboards
+### 4. Launch Applications & Dashboards
 | Interface | Command | URL / Access |
 | :--- | :--- | :--- |
 | **Unified Web Hub** | `python Apps/main.py` | [`/`](http://localhost:8080/) Map · [`/inspect`](http://localhost:8080/inspect) YOLO · [`/lakehouse`](http://localhost:8080/lakehouse) SQL · [`/insights`](http://localhost:8080/insights) Rain Story |
@@ -57,7 +62,7 @@ python DataAnalysis/rain/ml_model.py
 | **Streamlit Analytics** | `streamlit run DataAnalysis/dashboard.py` | [`http://localhost:8501`](http://localhost:8501) (Plotly, Tall PyDeck Map, PyVis Network, ML Simulator) |
 | **Power BI Report** | Open `DataAnalysis/PowerBI/Bangkok_Rain_Traffic_Story.pbip` | Power BI Desktop ([setup guide](DataAnalysis/PowerBI/README.md)) |
 
-### 4. Run Automated Tests
+### 5. Run Automated Tests
 ```bash
 python -m unittest discover -s tests/rain -t . -v
 ```
