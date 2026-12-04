@@ -514,7 +514,16 @@ def plot_degree_distribution(G: nx.Graph, log_log: bool = False) -> plt.Figure:
     return fig
 
 
-SPATIAL_MAP_VERSION = 2
+SPATIAL_MAP_VERSION = 3
+
+
+def _darken_hex(hex_color: str, factor: float = 0.58) -> str:
+    """Return a darker shade of a hex color for distinct station markers."""
+    try:
+        r, g, b = mcolors.to_rgb(hex_color)
+        return mcolors.to_hex((r * factor, g * factor, b * factor))
+    except Exception:
+        return "#92400e"
 
 
 def plot_spatial_network_map(
@@ -636,46 +645,48 @@ def plot_spatial_network_map(
             )
         )
 
-    # 3. BTS / MRT Station nodes — diamonds (◆) colored by community / active color_by
+    # 3. BTS / MRT Station nodes — distinct darkened double-ring markers (guaranteed to render in Scattermap)
     rail_nodes = [n for n in H if H.nodes[n].get("kind") == "rail" and H.nodes[n].get("lat") is not None]
     if rail_nodes:
-        # Subtle white outer diamond outline so colored diamonds stand out sharply over dark map
-        fig.add_trace(
-            go.Scattermap(
-                lat=[H.nodes[n]["lat"] for n in rail_nodes],
-                lon=[H.nodes[n]["lon"] for n in rail_nodes],
-                mode="text",
-                name="◆ BTS / MRT Stations",
-                legendgroup="rail",
-                showlegend=False,
-                text=["◆"] * len(rail_nodes),
-                textfont=dict(size=24, color="#ffffff"),
-                hoverinfo="skip",
-            )
-        )
         rails_by_color: Dict[str, list] = {}
         for n in rail_nodes:
             rails_by_color.setdefault(node_color.get(n, "#fbbf24"), []).append(n)
 
         first_rail = True
         for r_hex, r_list in rails_by_color.items():
+            dark_hex = _darken_hex(r_hex, 0.55)
+            rlats = [H.nodes[n]["lat"] for n in r_list]
+            rlons = [H.nodes[n]["lon"] for n in r_list]
             r_hover = []
             for n in r_list:
                 comm_txt = f"<br>Community: #{communities[n]}" if communities and n in communities else ""
-                r_hover.append(f"<b>◆ {n}</b>{comm_txt}<br>Connected cameras: {H.degree(n)}")
+                r_hover.append(f"<b>[Rail] {n}</b>{comm_txt}<br>Connected cameras: {H.degree(n)}")
+
+            # Outer darkened community ring
             fig.add_trace(
                 go.Scattermap(
-                    lat=[H.nodes[n]["lat"] for n in r_list],
-                    lon=[H.nodes[n]["lon"] for n in r_list],
-                    mode="markers+text",
-                    name="◆ BTS / MRT Stations",
+                    lat=rlats,
+                    lon=rlons,
+                    mode="markers",
+                    name="◎ BTS / MRT Stations (Darkened Ring)",
                     legendgroup="rail",
                     showlegend=first_rail,
-                    marker=dict(size=14, color=r_hex, opacity=0.01),
-                    text=["◆"] * len(r_list),
-                    textfont=dict(size=20, color=r_hex),
-                    customdata=r_hover,
-                    hovertemplate="%{customdata}<extra></extra>",
+                    marker=dict(size=20, color=dark_hex, opacity=0.98),
+                    text=r_hover,
+                    hovertemplate="%{text}<extra></extra>",
+                )
+            )
+            # Inner bright white core so stations pop distinctly from solid CCTV circles
+            fig.add_trace(
+                go.Scattermap(
+                    lat=rlats,
+                    lon=rlons,
+                    mode="markers",
+                    name="BTS / MRT Station Core",
+                    legendgroup="rail",
+                    showlegend=False,
+                    marker=dict(size=8, color="#ffffff", opacity=0.95),
+                    hoverinfo="skip",
                 )
             )
             first_rail = False
