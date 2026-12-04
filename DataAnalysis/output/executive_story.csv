@@ -1,6 +1,6 @@
 step_no,step,headline,evidence
-1,1. Citywide Impact,Motorcycles plunge -21.0% in rain (-30.5% rush),"Across 293 wet camera-hours (94 cams), cars hold steady (-2.2%), buses -4.3%, trucks +1.9%, total -5.4%; onset hits at t=0 (-24.4%)."
-2,2. Localized Modal Shift,Wet corridors see +12.59 pts higher car share,"Same-hour neighbor test <=3 km (15 hrs, 172 pairs) proves commuters shift from 2-wheelers to 4-wheelers during localized rain."
-3,3. City Pulse Urban Zones,Residential zones lose -47% motos vs -28% Business,K-Means weekday traffic shapes + 500 m OSM POIs split Bangkok into 3 zones; short neighborhood trips vanish most in rain.
-4,4. ML Proof & Vision QA,HistGB reaches R2=0.83 total / 0.75 motorcycle,"YOLO11s fine-tuned on 100% human-reviewed sets (1,161 train/val + 294 test, MAE 1.94); 598 blank/frozen frames filtered."
-5,5. Smart-City Actions,Pair TMD forecasts with transit & traffic dispatch,"Add residential shelters/feeders, keep full traffic police in rain, and pre-stage ride-hailing ahead of 16:00-20:00 storms."
+1,1. Citywide Impact,Motos -21.0% (-30.5% rush),"293 wet hrs: cars -2.2%, total -5.4%; drop hits at t=0 (-24.4%)."
+2,2. Localized Modal Shift,Wet roads +12.59 pts cars,"Same-hour <=3 km test (15 hrs, 172 pairs): 2- to 4-wheel shift."
+3,3. City Pulse Urban Zones,Residential -47% vs Biz -28%,3 K-Means zones + 500 m POIs: short local trips drop most.
+4,4. ML Proof & Vision QA,HistGB R2=0.83 / Moto 0.75,YOLO11s MAE 1.94 (294 test); 598 blank/frozen frames removed.
+5,5. Smart-City Actions,TMD forecast + fleet dispatch,"Add residential shelters, keep police staffed, pre-stage rides."

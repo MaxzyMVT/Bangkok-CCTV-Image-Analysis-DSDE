@@ -41,7 +41,7 @@ table top_cameras
 		mode: import
 		source =
 			let
-				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCm2RT2vcMBDF7/4UQ86KsfzfvXVLC6FtEta59GRm5dlYrD1aZDkl3z5jh8B204sQ4s3vvXkyOJHHzvZqdAaDddwRqxEPNCo6HsmE7myC4u4vhW5wi5+VRzt2vZ1DN0WNLpRxzKKD3e+vxoQXtTBug9SrLE5UqdI8jXRSleqHc+Hgbf9MwIQeWmfhaXAU5EQLqQbHsMdgBjwPfqET7B32l8AizldgUURF06h28TjjCe44kJ9FIfEv1WWciTqvqyhL1Q75Gf5Y2C/0zwCspo8DhRPONH1y1OkGKfI6SovkvyuswxL5sHgLWf2B+3jZgGYU8axu01wayVVal5HOSq3uGI7ecQB3lA4IJOTp/S4lI/dfYPfwtBJbnKAlvqJlcSU03dRJpJv8U7jvHDyyIQhuC/rN8QutZrJ065YwCDYMzl9hdR2ngi0qHVWJurlfURKIUVby4T3j43IYrRHidEZ+hV92smtbu9VvgK3rn8PC8o1uus5/c9nvra42N1miiN4AHSpQLY4CAAA=", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=6, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCm3PvW7DIBQF4J2n4AFukMHgnzGRWilDq6jJ0gkRjGMU51Jh3L5+ibu4aUek83HOtebmotG+gzFYk3xA7RBGc3YjuL53NukPmwD1l0t6CHOcIBo/6s5PSd9IyxXYgJhzdPeytTZ9woxmga6DkhVQgZCC8KKu4DmEdI6+uziKzkR6DJ6eBsbY2igm70YpotoWjnM0k7nSPSYXp5zIC9fpipU5LZualAJ2Bi/03dO32a3Aw/9cLETJhghV/LvpsGyyY35PsBEyXyFBNBXhZcVhj7SPARMNfV7vaG690vBLlKzOgrdNQXgr/3Q8YYoG14I3TGShak7qAl7vodNg0NjBxPTTcHi4Y8PrxeQWRb4Bv61eSMcBAAA=", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=6, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
 				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"camera_id", Int64.Type}, {"location_en", type text}, {"label", type text}, {"effect_pct", type number}, {"n_wet_hours", Int64.Type}, {"rail_dist_m", Int64.Type}})
 			in

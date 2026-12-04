@@ -6,7 +6,7 @@
     "y": 384,
     "z": 4,
     "height": 312,
-    "width": 650,
+    "width": 676,
     "tabOrder": 4
   },
   "visual": {
@@ -51,20 +51,6 @@
                       "Entity": "top_cameras"
                     }
                   },
-                  "Property": "label"
-                }
-              },
-              "queryRef": "top_cameras.label",
-              "nativeQueryRef": "label"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "top_cameras"
-                    }
-                  },
                   "Property": "effect_pct"
                 }
               },
@@ -84,24 +70,65 @@
               },
               "queryRef": "top_cameras.n_wet_hours",
               "nativeQueryRef": "n_wet_hours"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "top_cameras"
-                    }
-                  },
-                  "Property": "rail_dist_m"
-                }
-              },
-              "queryRef": "top_cameras.rail_dist_m",
-              "nativeQueryRef": "rail_dist_m"
             }
           ]
         }
       }
+    },
+    "objects": {
+      "columnHeaders": [
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "9D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "values": [
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "9D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "visualContainerObjects": {
       "title": [

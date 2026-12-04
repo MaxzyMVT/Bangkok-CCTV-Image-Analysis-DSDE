@@ -384,7 +384,7 @@ def _chart_visual(vis_id: str, vtype: str, x: int, y: int, w: int, h: int, z: in
 
 
 def _table_visual(vis_id: str, x: int, y: int, w: int, h: int, z: int, title_prop: str,
-                  cols: list[tuple[str, str, bool]]) -> dict:
+                  cols: list[tuple[str, str, bool]], font_size: int = 10) -> dict:
     return {
         "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
         "name": vis_id,
@@ -401,6 +401,19 @@ def _table_visual(vis_id: str, x: int, y: int, w: int, h: int, z: int, title_pro
                         } for ent, col, is_m in cols]
                     }
                 }
+            },
+            "objects": {
+                "columnHeaders": [{"properties": {
+                    "wordWrap": {"expr": {"Literal": {"Value": "true"}}},
+                    "fontSize": {"expr": {"Literal": {"Value": f"{font_size}D"}}},
+                }}],
+                "values": [{"properties": {
+                    "wordWrap": {"expr": {"Literal": {"Value": "true"}}},
+                    "fontSize": {"expr": {"Literal": {"Value": f"{font_size}D"}}},
+                }}],
+                "total": [{"properties": {
+                    "totals": {"expr": {"Literal": {"Value": "false"}}},
+                }}],
             },
             "visualContainerObjects": _dynamic_title(title_prop),
         },
@@ -503,6 +516,7 @@ def _generate_zone_and_compact_csvs() -> None:
         .head(8)[["camera_id", "location_en", "label", "effect_pct", "n_wet_hours", "rail_dist_m"]]
         .copy()
     )
+    top8["location_en"] = top8["location_en"].fillna("").astype(str).map(lambda s: s[:22] + ("..." if len(s) > 22 else ""))
     top8["effect_pct"] = top8["effect_pct"].round(1)
     top8["rail_dist_m"] = top8["rail_dist_m"].round(0)
     top8.to_csv(OUT_DIR / "top_cameras.csv", index=False, lineterminator="\n")
@@ -530,32 +544,32 @@ def build_project() -> Path:
         {
             "step_no": 1,
             "step": "1. Citywide Impact",
-            "headline": "Motorcycles plunge -21.0% in rain (-30.5% rush)",
-            "evidence": "Across 293 wet camera-hours (94 cams), cars hold steady (-2.2%), buses -4.3%, trucks +1.9%, total -5.4%; onset hits at t=0 (-24.4%).",
+            "headline": "Motos -21.0% (-30.5% rush)",
+            "evidence": "293 wet hrs: cars -2.2%, total -5.4%; drop hits at t=0 (-24.4%).",
         },
         {
             "step_no": 2,
             "step": "2. Localized Modal Shift",
-            "headline": "Wet corridors see +12.59 pts higher car share",
-            "evidence": "Same-hour neighbor test <=3 km (15 hrs, 172 pairs) proves commuters shift from 2-wheelers to 4-wheelers during localized rain.",
+            "headline": "Wet roads +12.59 pts cars",
+            "evidence": "Same-hour <=3 km test (15 hrs, 172 pairs): 2- to 4-wheel shift.",
         },
         {
             "step_no": 3,
             "step": "3. City Pulse Urban Zones",
-            "headline": "Residential zones lose -47% motos vs -28% Business",
-            "evidence": "K-Means weekday traffic shapes + 500 m OSM POIs split Bangkok into 3 zones; short neighborhood trips vanish most in rain.",
+            "headline": "Residential -47% vs Biz -28%",
+            "evidence": "3 K-Means zones + 500 m POIs: short local trips drop most.",
         },
         {
             "step_no": 4,
             "step": "4. ML Proof & Vision QA",
-            "headline": "HistGB reaches R2=0.83 total / 0.75 motorcycle",
-            "evidence": "YOLO11s fine-tuned on 100% human-reviewed sets (1,161 train/val + 294 test, MAE 1.94); 598 blank/frozen frames filtered.",
+            "headline": "HistGB R2=0.83 / Moto 0.75",
+            "evidence": "YOLO11s MAE 1.94 (294 test); 598 blank/frozen frames removed.",
         },
         {
             "step_no": 5,
             "step": "5. Smart-City Actions",
-            "headline": "Pair TMD forecasts with transit & traffic dispatch",
-            "evidence": "Add residential shelters/feeders, keep full traffic police in rain, and pre-stage ride-hailing ahead of 16:00-20:00 storms.",
+            "headline": "TMD forecast + fleet dispatch",
+            "evidence": "Add residential shelters, keep police staffed, pre-stage rides.",
         },
     ]).to_csv(exec_csv, index=False, lineterminator="\n")
 
@@ -676,12 +690,12 @@ def build_project() -> Path:
             _card_visual(_vid("p1-c3"), 522, 104, 235, 110, 5, "city_effect", "Moto Rain Effect %", "T_P1_C3"),
             _card_visual(_vid("p1-c4"), 771, 104, 235, 110, 6, "city_effect", "Rush Moto Drop %", "T_P1_C4"),
             _card_visual(_vid("p1-c5"), 1020, 104, 236, 110, 7, "city_effect", "Localized Car Shift (pts)", "T_P1_C5"),
-            _table_visual(_vid("p1-story"), 24, 228, 760, 468, 8, "T_P1_Story", [
+            _table_visual(_vid("p1-story"), 24, 228, 816, 468, 8, "T_P1_Story", [
                 ("executive_story", "step", False),
                 ("executive_story", "headline", False),
                 ("executive_story", "evidence", False),
-            ]),
-            _chart_visual(_vid("p1-bar"), "clusteredColumnChart", 800, 228, 456, 468, 9,
+            ], font_size=9),
+            _chart_visual(_vid("p1-bar"), "clusteredColumnChart", 856, 228, 400, 468, 9,
                           "T_P1_Bar", "class_effect", "cls",
                           [("class_effect", "effect_pct", False)]),
         ]),
@@ -728,15 +742,13 @@ def build_project() -> Path:
             _chart_visual(_vid("p4-den"), "clusteredBarChart", 648, 78, 608, 292, 3,
                           "T_P4_Den", "denser_share", "feature",
                           [("denser_share", "denser_share", False), ("denser_share", "other_share", False)]),
-            _table_visual(_vid("p4-cams"), 24, 384, 650, 312, 4, "T_P4_Cams", [
+            _table_visual(_vid("p4-cams"), 24, 384, 676, 312, 4, "T_P4_Cams", [
                 ("top_cameras", "camera_id", False),
                 ("top_cameras", "location_en", False),
-                ("top_cameras", "label", False),
                 ("top_cameras", "effect_pct", False),
                 ("top_cameras", "n_wet_hours", False),
-                ("top_cameras", "rail_dist_m", False),
-            ]),
-            _chart_visual(_vid("p4-reb"), "lineChart", 690, 384, 566, 312, 5,
+            ], font_size=9),
+            _chart_visual(_vid("p4-reb"), "lineChart", 716, 384, 540, 312, 5,
                           "T_P4_Reb", "rebound", "minute",
                           [("rebound", "ratio", False)], "rebound", "cls"),
         ]),
