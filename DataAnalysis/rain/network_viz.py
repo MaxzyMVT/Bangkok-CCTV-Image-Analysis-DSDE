@@ -512,3 +512,182 @@ def plot_degree_distribution(G: nx.Graph, log_log: bool = False) -> plt.Figure:
     ax.set_xlabel("Degree k")
     fig.tight_layout()
     return fig
+
+
+def plot_spatial_network_map(
+    G: nx.Graph,
+    cent_df: pd.DataFrame,
+    communities: Optional[Dict[str, int]] = None,
+    size_by: str = "degree",
+    color_by: str = "community",
+    min_component_size: int = 1,
+    show_edges: bool = True,
+    selected_community: Optional[int] = None,
+):
+    """Plot the current network graph onto a real Bangkok spatial map with clearly visible edges."""
+    import plotly.graph_objects as go
+
+    H = G
+    if selected_community is not None and communities:
+        keep = [n for n in G if communities.get(n) == selected_community]
+        H = G.subgraph(keep).copy()
+    elif min_component_size > 1 and len(G):
+        keep = [n for c in nx.connected_components(to_simple_undirected(G)) if len(c) >= min_component_size for n in c]
+        H = G.subgraph(keep).copy()
+
+    fig = go.Figure()
+    if len(H) == 0:
+        fig.update_layout(height=580, margin=dict(l=0, r=0, t=10, b=0))
+        return fig
+
+    # Mirror node color palette from render_pyvis_html
+    node_color: Dict[str, str] = {}
+    if color_by == "community" and communities:
+        node_color = {n: COMMUNITY_PALETTE[communities.get(n, 0) % len(COMMUNITY_PALETTE)] for n in H}
+    elif color_by == "rain_effect":
+        node_color = {n: EFFECT_HEX.get(H.nodes[n].get("effect_label", ""), "#97c2fc") for n in H}
+    elif color_by in MEASURE_COLUMN:
+        col = MEASURE_COLUMN[color_by]
+        m_map = {r.Node: float(getattr(r, col)) for r in cent_df.itertuples(index=False)}
+        shown = list(H)
+        vals = np.array([m_map[n] for n in shown])
+        ranks = rankdata(vals)
+        frac = (ranks - ranks.min()) / (ranks.max() - ranks.min()) if ranks.max() > ranks.min() else np.full(len(ranks), 0.5)
+        node_color = {n: mcolors.to_hex(colormaps["viridis"](f)) for n, f in zip(shown, frac)}
+    else:
+        node_color = {n: "#38bdf8" for n in H}
+
+    metric_col = "Degree" if size_by == "single size" else MEASURE_COLUMN.get(size_by, "Degree")
+    cent_vals = {r.Node: float(getattr(r, metric_col)) for r in cent_df.itertuples(index=False) if r.Node in H}
+    min_c, max_c = (min(cent_vals.values()), max(cent_vals.values())) if cent_vals else (0.0, 1.0)
+
+    def _marker_size(n: str) -> float:
+        if size_by == "single size" or max_c == min_c:
+            return 12.0
+        return 10.0 + (cent_vals[n] - min_c) * 10.0 / (max_c - min_c)
+
+    # 1. Clearly visible edges (split into Corridor vs Transit so both pop over the map)
+    if show_edges:
+        corr_lat, corr_lon = [], []
+        tran_lat, tran_lon = [], []
+        for u, v, d in H.edges(data=True):
+            ulat, ulon = H.nodes[u].get("lat"), H.nodes[u].get("lon")
+            vlat, vlon = H.nodes[v].get("lat"), H.nodes[v].get("lon")
+            if None in (ulat, ulon, vlat, vlon):
+                continue
+            if d.get("edge_type") == "transit":
+                tran_lat.extend([ulat, vlat, None])
+                tran_lon.extend([ulon, vlon, None])
+            else:
+                corr_lat.extend([ulat, vlat, None])
+                corr_lon.extend([ulon, vlon, None])
+
+        if corr_lat:
+            fig.add_trace(
+                go.Scattermap(
+                    lat=corr_lat,
+                    lon=corr_lon,
+                    mode="lines",
+                    name="Corridor Edge (Cam ↔ Cam)",
+                    line=dict(width=3.2, color="rgba(56, 189, 248, 0.90)"),
+                    hoverinfo="skip",
+                )
+            )
+        if tran_lat:
+            fig.add_trace(
+                go.Scattermap(
+                    lat=tran_lat,
+                    lon=tran_lon,
+                    mode="lines",
+                    name="Transit Edge (Cam ↔ Rail)",
+                    line=dict(width=3.6, color="rgba(251, 191, 36, 0.95)"),
+                    hoverinfo="skip",
+                )
+            )
+
+    cent_lookup = cent_df.set_index("Node")
+
+    # 2. Camera nodes
+    cam_nodes = [n for n in H if H.nodes[n].get("kind") == "camera" and H.nodes[n].get("lat") is not None]
+    if cam_nodes:
+        cam_hover = []
+        for n in cam_nodes:
+            a = H.nodes[n]
+            comm_txt = f"<br>Community: #{communities[n]}" if communities and n in communities else ""
+            eff = a.get("effect_pct")
+            eff_txt = f"{eff:+.1f}%" if eff is not None else "n/a"
+            btwn = float(cent_lookup.loc[n, "Betweenness"]) if n in cent_lookup.index else 0.0
+            cam_hover.append(
+                f"<b>{n}</b><br>{a.get('location_th', '')}{comm_txt}"
+                f"<br>Links: {H.degree(n)} | Betweenness: {btwn:.3f}"
+                f"<br>Rain effect: {eff_txt}"
+                f"<br>Nearest station: {a.get('nearest_station', '—')} ({a.get('nearest_station_m', '?')} m)"
+            )
+        fig.add_trace(
+            go.Scattermap(
+                lat=[H.nodes[n]["lat"] for n in cam_nodes],
+                lon=[H.nodes[n]["lon"] for n in cam_nodes],
+                mode="markers",
+                name="CCTV Cameras",
+                marker=dict(
+                    size=[_marker_size(n) for n in cam_nodes],
+                    color=[node_color[n] for n in cam_nodes],
+                    opacity=0.95,
+                ),
+                text=cam_hover,
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
+
+    # 3. Rail station nodes
+    rail_nodes = [n for n in H if H.nodes[n].get("kind") == "rail" and H.nodes[n].get("lat") is not None]
+    if rail_nodes:
+        rail_hover = []
+        for n in rail_nodes:
+            a = H.nodes[n]
+            comm_txt = f"<br>Community: #{communities[n]}" if communities and n in communities else ""
+            rail_hover.append(
+                f"<b>◆ {n}</b>{comm_txt}<br>Connected cameras: {H.degree(n)}"
+            )
+        fig.add_trace(
+            go.Scattermap(
+                lat=[H.nodes[n]["lat"] for n in rail_nodes],
+                lon=[H.nodes[n]["lon"] for n in rail_nodes],
+                mode="markers",
+                name="BTS / MRT Stations",
+                marker=dict(
+                    size=14,
+                    color="#fbbf24",
+                    opacity=1.0,
+                ),
+                text=rail_hover,
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
+
+    lats = [H.nodes[n]["lat"] for n in H if H.nodes[n].get("lat") is not None]
+    lons = [H.nodes[n]["lon"] for n in H if H.nodes[n].get("lon") is not None]
+    center_lat = float(np.mean(lats)) if lats else 13.7563
+    center_lon = float(np.mean(lons)) if lons else 100.5018
+    span = max((max(lats) - min(lats)) if len(lats) > 1 else 0.0, (max(lons) - min(lons)) if len(lons) > 1 else 0.0)
+    zoom = 13.6 if span < 0.015 else (12.6 if span < 0.04 else (11.6 if span < 0.10 else 10.6))
+
+    fig.update_layout(
+        map=dict(
+            style="carto-darkmatter",
+            center=dict(lat=center_lat, lon=center_lon),
+            zoom=zoom,
+        ),
+        height=620,
+        margin=dict(l=0, r=0, t=10, b=0),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="left",
+            x=0,
+            bgcolor="rgba(15, 23, 42, 0.78)",
+            font=dict(color="#f8fafc", size=12),
+        ),
+    )
+    return fig

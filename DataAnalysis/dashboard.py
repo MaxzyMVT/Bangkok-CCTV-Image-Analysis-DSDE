@@ -745,6 +745,20 @@ def render_dashboard() -> None:
             if st.checkbox(tr("net_rand", lang)):
                 st.dataframe(nv.compare_with_random(G).round(3), width="stretch")
 
+        st.subheader(tr("net_spatial_hdr", lang))
+        st.caption(tr("net_spatial_cap", lang))
+        fig_spatial_net = nv.plot_spatial_network_map(
+            G,
+            cent_df,
+            communities=communities,
+            size_by=net_size_by,
+            color_by=net_color_by,
+            min_component_size=net_min_comp,
+            show_edges=net_show_edges,
+            selected_community=selected_comm,
+        )
+        st.plotly_chart(fig_spatial_net, width="stretch")
+
         raw_links = cam_links_df if selected_comm is None else cam_links_df[cam_links_df["Community"] == selected_comm]
         view_links, view_comms = localize_network_tables(raw_links, comm_summary_df, lang)
 
