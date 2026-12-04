@@ -18,15 +18,13 @@ cd Bangkok-CCTV-Image-Analysis-DSDE
 ```
 
 ### 2. Environment Setup
-Create a Python 3.11 environment with **either** option below.
-
-**Option A — With Conda**
+**With Conda**
 ```bash
 conda create -n dsde python=3.11 -y
 conda activate dsde
 ```
 
-**Option B — Without Conda (venv)**
+**Without Conda (venv)**
 ```bash
 python -m venv .venv
 
