@@ -146,6 +146,32 @@ def load_rail_stations() -> pd.DataFrame:
     return df
 
 
+def _thin_ring(ring: list, tol: float = 0.0006) -> list:
+    """Fast radial-distance ring thinning + 4-decimal rounding for snappy WebGL/Plotly rendering."""
+    if len(ring) <= 6:
+        return [[round(p[0], 4), round(p[1], 4)] for p in ring]
+    kept = [ring[0]]
+    lx, ly = ring[0][0], ring[0][1]
+    for pt in ring[1:-1]:
+        if abs(pt[0] - lx) + abs(pt[1] - ly) >= tol:
+            kept.append(pt)
+            lx, ly = pt[0], pt[1]
+    kept.append(ring[-1])
+    if len(kept) < 4:
+        kept = ring[:3] + [ring[0]]
+    return [[round(p[0], 4), round(p[1], 4)] for p in kept]
+
+
+def _simplify_geojson_geom(geom: dict, tol: float = 0.0006) -> dict:
+    gtype = geom.get("type")
+    coords = geom.get("coordinates", [])
+    if gtype == "Polygon":
+        return {"type": "Polygon", "coordinates": [_thin_ring(r, tol) for r in coords]}
+    if gtype == "MultiPolygon":
+        return {"type": "MultiPolygon", "coordinates": [[_thin_ring(r, tol) for r in poly] for poly in coords]}
+    return geom
+
+
 @st.cache_data(show_spinner=False)
 def load_districts_geojson() -> dict | None:
     if not lake_has_table("silver", "district_boundaries"):
@@ -192,7 +218,7 @@ def load_districts_geojson() -> dict | None:
             "tooltip_title": title,
             "tooltip_body": body,
             "properties": props,
-            "geometry": json.loads(r.geometry),
+            "geometry": _simplify_geojson_geom(json.loads(r.geometry)),
         })
     return {"type": "FeatureCollection", "features": features}
 
@@ -1508,7 +1534,7 @@ def render_dashboard() -> None:
             min_wet_slider = st.slider(tr("min_wet", lang), 0, int(cameras["n_wet_hours"].max()), 0)
             heat_choice = st.selectbox(tr("traffy_overlay", lang), list(heat_options.keys()))
             show_rail = st.checkbox(tr("show_rail", lang), value=True)
-            show_districts = st.checkbox(tr("show_dist", lang), value=True)
+            show_districts = st.checkbox(tr("show_dist", lang), value=False)
             districts_geojson = load_districts_geojson() if show_districts else None
 
         with st.expander(tr("exp_net", lang), expanded=False):
