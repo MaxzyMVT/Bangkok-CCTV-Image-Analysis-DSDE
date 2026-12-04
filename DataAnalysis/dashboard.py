@@ -7,8 +7,12 @@ Run with:
 from __future__ import annotations
 
 import json
+import os
 import sys
+import warnings
 from pathlib import Path
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import numpy as np
 import pandas as pd
@@ -146,17 +150,83 @@ def load_rail_stations() -> pd.DataFrame:
 def load_districts_geojson() -> dict | None:
     if not lake_has_table("silver", "district_boundaries"):
         return None
-    df = query_lake("SELECT DISTRICT_NAME_T, DISTRICT_NAME_E, geometry FROM lake.silver.district_boundaries")
+    if lake_has_table("silver", "district_stats"):
+        df = query_lake("""
+            SELECT b.DISTRICT_CODE, b.DISTRICT_NAME_T, b.DISTRICT_NAME_E, b.geometry,
+                   s.area_km2, s.population, s.pop_density_per_km2
+            FROM lake.silver.district_boundaries b
+            LEFT JOIN lake.silver.district_stats s ON b.DISTRICT_CODE = s.DISTRICT_CODE
+        """)
+    else:
+        df = query_lake("""
+            SELECT DISTRICT_CODE, DISTRICT_NAME_T, DISTRICT_NAME_E, geometry,
+                   NULL AS area_km2, NULL AS population, NULL AS pop_density_per_km2
+            FROM lake.silver.district_boundaries
+        """)
     features = []
     for r in df.itertuples(index=False):
         if not r.geometry:
             continue
+        code = str(r.DISTRICT_CODE)
+        name_t = str(r.DISTRICT_NAME_T or "")
+        name_e = str(r.DISTRICT_NAME_E or "")
+        title = f"เขต{name_t} ({name_e})" if name_t and name_e else (name_t or name_e)
+        parts = []
+        if getattr(r, "area_km2", None) is not None and not pd.isna(r.area_km2):
+            parts.append(f"Area: {float(r.area_km2):.1f} km²")
+        if getattr(r, "population", None) is not None and not pd.isna(r.population):
+            parts.append(f"Pop: {int(r.population):,}")
+        if getattr(r, "pop_density_per_km2", None) is not None and not pd.isna(r.pop_density_per_km2):
+            parts.append(f"Density: {float(r.pop_density_per_km2):,.0f}/km²")
+        body = " · ".join(parts) if parts else "Bangkok Metropolitan District"
+        props = {
+            "DISTRICT_CODE": code,
+            "DISTRICT_NAME_T": name_t,
+            "DISTRICT_NAME_E": name_e,
+            "tooltip_title": title,
+            "tooltip_body": body,
+        }
         features.append({
             "type": "Feature",
-            "properties": {"DISTRICT_NAME_T": r.DISTRICT_NAME_T, "DISTRICT_NAME_E": r.DISTRICT_NAME_E},
+            "id": code,
+            "tooltip_title": title,
+            "tooltip_body": body,
+            "properties": props,
             "geometry": json.loads(r.geometry),
         })
     return {"type": "FeatureCollection", "features": features}
+
+
+@st.cache_data(show_spinner=False)
+def load_osm_poi() -> pd.DataFrame:
+    if not lake_has_table("silver", "osm_poi"):
+        return pd.DataFrame(columns=["category", "latitude", "longitude"])
+    return query_lake("""
+        SELECT category, latitude, longitude
+        FROM lake.silver.osm_poi
+        WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+    """)
+
+
+@st.cache_data(show_spinner=False)
+def load_rain_stations_hourly() -> pd.DataFrame:
+    """Load hourly wet BMA rain station observations joined with station coordinates."""
+    if not (lake_has_table("silver", "drainage_rain_hourly") and lake_has_table("silver", "drainage_stations")):
+        return pd.DataFrame(columns=["station_code", "station", "hour_ts", "date", "hod", "rain_mm", "latitude", "longitude"])
+    df = query_lake("""
+        SELECT r.station_code, r.station, CAST(r.datetime AS TIMESTAMP) AS hour_ts,
+               r.rain_mm, s.latitude, s.longitude
+        FROM lake.silver.drainage_rain_hourly r
+        JOIN lake.silver.drainage_stations s
+          ON r.station_code = s.station_code AND s.system = 'rain'
+        WHERE r.rain_mm > 0 AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL
+    """)
+    if df.empty:
+        return pd.DataFrame(columns=["station_code", "station", "hour_ts", "date", "hod", "rain_mm", "latitude", "longitude"])
+    df["hour_ts"] = pd.to_datetime(df["hour_ts"]).dt.tz_localize(None)
+    df["date"] = df["hour_ts"].dt.date
+    df["hod"] = df["hour_ts"].dt.hour.astype(int)
+    return df
 
 
 @st.cache_data(show_spinner=False)
@@ -374,6 +444,50 @@ def plot_rebound(rebound_df: pd.DataFrame, lang: str = "en") -> go.Figure:
     return fig
 
 
+def make_district_pydeck_layer(geojson: dict) -> pdk.Layer:
+    """Reusable pickable Bangkok district GeoJsonLayer with hover highlight & tooltip."""
+    return pdk.Layer(
+        "GeoJsonLayer",
+        data=geojson,
+        stroked=True,
+        filled=True,
+        get_fill_color=[56, 189, 248, 28],
+        get_line_color=[148, 163, 184, 155],
+        line_width_min_pixels=1.2,
+        pickable=True,
+        auto_highlight=True,
+        highlight_color=[56, 189, 248, 85],
+    )
+
+
+def add_district_plotly_layer(fig: go.Figure, geojson: dict | None, lang: str = "en") -> None:
+    """Add a subtle bottom-layer Bangkok district Choroplethmap with hover tooltips."""
+    if not geojson or not geojson.get("features"):
+        return
+    feats = geojson["features"]
+    locs = [str(f["properties"].get("DISTRICT_CODE", i)) for i, f in enumerate(feats)]
+    hover_txts = [
+        f"<b>{f['properties'].get('tooltip_title', f['properties'].get('DISTRICT_NAME_E', ''))}</b>"
+        f"<br>{f['properties'].get('tooltip_body', '')}"
+        for f in feats
+    ]
+    fig.add_trace(
+        go.Choroplethmap(
+            geojson=geojson,
+            locations=locs,
+            featureidkey="properties.DISTRICT_CODE",
+            z=[1] * len(locs),
+            colorscale=[[0, "rgba(56, 189, 248, 0.08)"], [1, "rgba(56, 189, 248, 0.08)"]],
+            marker_line_color="rgba(148, 163, 184, 0.62)",
+            marker_line_width=1.2,
+            showscale=False,
+            name="เขตกรุงเทพฯ" if lang == "th" else "Bangkok Districts",
+            text=hover_txts,
+            hovertemplate="%{text}<extra></extra>",
+        )
+    )
+
+
 def build_pydeck_map(cameras_df: pd.DataFrame, rail_df: pd.DataFrame,
                      traffy_df: pd.DataFrame, traffy_layer_col: str | None,
                      show_rail: bool, show_districts: bool, map_height: int, lang: str = "en") -> pdk.Deck:
@@ -381,15 +495,7 @@ def build_pydeck_map(cameras_df: pd.DataFrame, rail_df: pd.DataFrame,
     if show_districts:
         geojson = load_districts_geojson()
         if geojson is not None:
-            layers.append(pdk.Layer(
-                "GeoJsonLayer",
-                data=geojson,
-                stroked=True,
-                filled=True,
-                get_fill_color=[30, 58, 95, 35],
-                get_line_color=[120, 160, 200, 120],
-                line_width_min_pixels=1,
-            ))
+            layers.append(make_district_pydeck_layer(geojson))
 
     if traffy_layer_col and not traffy_df.empty:
         heat = traffy_df[traffy_df[traffy_layer_col]][["longitude", "latitude"]]
@@ -475,7 +581,841 @@ def build_pydeck_map(cameras_df: pd.DataFrame, rail_df: pd.DataFrame,
     )
 
 
+def plot_traffic_heatmap(
+    slot_df: pd.DataFrame,
+    veh_col: str,
+    zmax: float,
+    radius_px: int = 38,
+    show_rain: bool = True,
+    rain_stations_slot: pd.DataFrame | None = None,
+    districts_geojson: dict | None = None,
+    lang: str = "en",
+) -> go.Figure:
+    """Interactive Bangkok space-time traffic density heatmap with optional rain indicator overlay."""
+    fig = go.Figure()
+    if slot_df.empty:
+        fig.update_layout(height=600, margin=dict(l=0, r=0, t=10, b=0))
+        return fig
+
+    if districts_geojson is not None:
+        add_district_plotly_layer(fig, districts_geojson, lang=lang)
+
+    cls_names = CLASS_NAMES_BY_LANG.get(lang, CLASS_NAMES)
+    cls_lbl = cls_names.get(veh_col, veh_col)
+    cb_title = f"{cls_lbl}<br>(คัน/เฟรม)" if lang == "th" else f"{cls_lbl}<br>(veh/frame)"
+
+    # 1. Thermal traffic density surface (fixed global zmax so time slider reflects true warming/cooling)
+    fig.add_trace(
+        go.Densitymap(
+            lat=slot_df["latitude"],
+            lon=slot_df["longitude"],
+            z=slot_df[veh_col],
+            radius=int(radius_px),
+            zmin=0.0,
+            zmax=max(float(zmax), 1.0),
+            colorscale="Inferno",
+            opacity=0.82,
+            name="ความร้อนปริมาณรถ" if lang == "th" else "Traffic Heat",
+            colorbar=dict(
+                title=dict(text=cb_title, font=dict(color="#f8fafc", size=11)),
+                tickfont=dict(color="#f8fafc", size=10),
+                bgcolor="rgba(15, 23, 42, 0.72)",
+                len=0.72,
+                x=0.985,
+            ),
+            hoverinfo="skip",
+        )
+    )
+
+    # 2. Active camera points (subtle dots providing exact per-camera hover telemetry)
+    cam_hovers = []
+    for r in slot_df.itertuples(index=False):
+        loc = getattr(r, "location_th", "") or getattr(r, "location_en", "") or f"Cam #{int(r.camera_id)}"
+        rain_val = float(getattr(r, "rain_mm", 0.0) or 0.0)
+        is_wet = bool(getattr(r, "wet", False)) or rain_val > 0.0
+        rain_badge = (
+            (f"🌧️ ฝนตก ({rain_val:.1f} มม./ชม.)" if lang == "th" else f"🌧️ Wet ({rain_val:.1f} mm/h)")
+            if is_wet
+            else ("☀️ แห้ง (0.0 มม./ชม.)" if lang == "th" else "☀️ Dry (0.0 mm/h)")
+        )
+        base_col = f"{veh_col}_base"
+        base_val = getattr(r, base_col, None)
+        delta_line = ""
+        if base_val is not None and not pd.isna(base_val) and float(base_val) > 0:
+            diff_pct = (float(getattr(r, veh_col)) - float(base_val)) / float(base_val) * 100.0
+            delta_lbl = "เทียบค่าฐานแห้ง" if lang == "th" else "vs Dry Baseline"
+            delta_line = f"<br>{delta_lbl}: <b>{diff_pct:+.1f}%</b>"
+        cam_hovers.append(
+            f"<b>Cam #{int(r.camera_id)} — {loc}</b>"
+            f"<br>{cls_lbl}: <b>{float(getattr(r, veh_col)):.2f}</b>"
+            f"{delta_line}"
+            f"<br>Total: {float(r.total):.1f} | Car: {float(r.car):.1f} | Moto: {float(r.motorcycle):.1f} | Bus: {float(r.bus):.1f} | Truck: {float(r.truck):.1f}"
+            f"<br>{rain_badge}"
+        )
+
+    fig.add_trace(
+        go.Scattermap(
+            lat=slot_df["latitude"],
+            lon=slot_df["longitude"],
+            mode="markers",
+            name="กล้อง CCTV" if lang == "th" else "CCTV Cameras",
+            marker=dict(size=7, color="rgba(255, 255, 255, 0.72)"),
+            text=cam_hovers,
+            hovertemplate="%{text}<extra></extra>",
+        )
+    )
+
+    # 3. Rain indicator overlay: wet cameras + active BMA rain gauges
+    if show_rain:
+        wet_cams = slot_df[(slot_df["rain_mm"].fillna(0.0) > 0.0) | (slot_df["wet"].fillna(False).astype(bool))]
+        if not wet_cams.empty:
+            wet_sizes = np.clip(12.0 + wet_cams["rain_mm"].fillna(0.5) * 1.4, 13.0, 32.0)
+            wet_hovers = [
+                f"<b>🌧️ Cam #{int(r.camera_id)}</b> ({getattr(r, 'location_th', '')})<br>"
+                f"{'ปริมาณฝน' if lang == 'th' else 'Rain'}: <b>{float(r.rain_mm):.1f} mm/h</b><br>"
+                f"{cls_lbl}: {float(getattr(r, veh_col)):.2f}"
+                for r in wet_cams.itertuples(index=False)
+            ]
+            fig.add_trace(
+                go.Scattermap(
+                    lat=wet_cams["latitude"],
+                    lon=wet_cams["longitude"],
+                    mode="markers",
+                    name="🌧️ กล้องที่มีฝนตก" if lang == "th" else "🌧️ Wet Cameras",
+                    marker=dict(size=wet_sizes, color="rgba(56, 189, 248, 0.85)"),
+                    text=wet_hovers,
+                    hovertemplate="%{text}<extra></extra>",
+                )
+            )
+        if rain_stations_slot is not None and not rain_stations_slot.empty:
+            st_sizes = np.clip(9.0 + rain_stations_slot["rain_mm"].fillna(0.5) * 1.1, 10.0, 28.0)
+            st_hovers = [
+                f"<b>💧 {r.station}</b> ({r.station_code})<br>"
+                f"{'สถานีวัดฝน กทม.' if lang == 'th' else 'BMA Rain Gauge'}: <b>{float(r.rain_mm):.1f} mm/h</b>"
+                for r in rain_stations_slot.itertuples(index=False)
+            ]
+            fig.add_trace(
+                go.Scattermap(
+                    lat=rain_stations_slot["latitude"],
+                    lon=rain_stations_slot["longitude"],
+                    mode="markers",
+                    name="💧 สถานีวัดฝน กทม. (>0 มม.)" if lang == "th" else "💧 Active BMA Rain Gauges (>0 mm)",
+                    marker=dict(size=st_sizes, color="rgba(99, 102, 241, 0.72)"),
+                    text=st_hovers,
+                    hovertemplate="%{text}<extra></extra>",
+                )
+            )
+
+    fig.update_layout(
+        map=dict(
+            style="carto-darkmatter",
+            center=dict(lat=float(slot_df["latitude"].mean()), lon=float(slot_df["longitude"].mean())),
+            zoom=11.15,
+        ),
+        height=640,
+        margin=dict(l=0, r=0, t=10, b=0),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="left",
+            x=0,
+            bgcolor="rgba(15, 23, 42, 0.82)",
+            font=dict(color="#f8fafc", size=12),
+        ),
+    )
+    return fig
+
+
+def plot_day_traffic_rain_strip(
+    day_df: pd.DataFrame,
+    veh_col: str,
+    selected_hod: int,
+    rain_stations_day: pd.DataFrame | None = None,
+    lang: str = "en",
+) -> go.Figure:
+    """Compact hourly traffic + rainfall strip highlighting the currently selected clock hour."""
+    cls_names = CLASS_NAMES_BY_LANG.get(lang, CLASS_NAMES)
+    cls_lbl = cls_names.get(veh_col, veh_col)
+    agg = day_df.groupby("hod", as_index=False).agg(
+        mean_veh=(veh_col, "mean"),
+        max_cam_rain=("rain_mm", "max"),
+        wet_cams=("wet", "sum"),
+    ).sort_values("hod")
+
+    if rain_stations_day is not None and not rain_stations_day.empty:
+        st_agg = rain_stations_day.groupby("hod", as_index=False).agg(
+            max_st_rain=("rain_mm", "max"),
+            wet_stns=("station_code", "nunique"),
+        )
+        agg = agg.merge(st_agg, on="hod", how="left")
+        agg["max_rain"] = np.maximum(agg["max_cam_rain"].fillna(0.0), agg["max_st_rain"].fillna(0.0))
+    else:
+        agg["max_rain"] = agg["max_cam_rain"].fillna(0.0)
+
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_trace(
+        go.Bar(
+            x=agg["hod"],
+            y=agg["max_rain"],
+            name="ฝนสูงสุด (มม./ชม.)" if lang == "th" else "Peak Rain (mm/h)",
+            marker_color="rgba(56, 189, 248, 0.48)",
+            hovertemplate="%{x:02d}:00 | %{y:.1f} mm/h<extra></extra>",
+        ),
+        secondary_y=True,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=agg["hod"],
+            y=agg["mean_veh"],
+            mode="lines+markers",
+            name=f"{cls_lbl} ({'เฉลี่ย/เฟรม' if lang == 'th' else 'mean/frame'})",
+            line=dict(color="#f97316", width=2.8),
+            marker=dict(size=7, color="#fb923c"),
+            hovertemplate="%{x:02d}:00 | %{y:.2f}<extra></extra>",
+        ),
+        secondary_y=False,
+    )
+    fig.add_vline(
+        x=int(selected_hod),
+        line_dash="dash",
+        line_width=2.2,
+        line_color="#facc15",
+        annotation_text=f"{int(selected_hod):02d}:00",
+        annotation_position="top",
+        annotation_font=dict(color="#facc15", size=12),
+    )
+    fig.update_xaxes(
+        tickmode="array",
+        tickvals=list(range(6, 22)),
+        ticktext=[f"{h:02d}:00" for h in range(6, 22)],
+        title_text="ชั่วโมงนาฬิกา" if lang == "th" else "Clock Hour",
+    )
+    fig.update_yaxes(title_text=cls_lbl, secondary_y=False)
+    fig.update_yaxes(title_text="มม./ชม." if lang == "th" else "mm/h", secondary_y=True, rangemode="tozero")
+    fig.update_layout(
+        height=250,
+        margin=dict(l=16, r=16, t=26, b=42),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+    )
+    return fig
+
+
+CITY_PULSE_PALETTE = [
+    "#636EFA",  # 0: Indigo / Purple (AM peak)
+    "#00CC96",  # 1: Emerald / Teal (Rail & Hospital)
+    "#EF553B",  # 2: Orange-Red (Market & Footbridge)
+    "#FF6692",  # 3: Pink / Magenta (Strong PM peak / Mall)
+    "#19D3F3",  # 4: Sky Blue (Signals & School)
+    "#84CC16",  # 5: Lime Green (Balanced / Mall & Bus)
+    "#FFA15A",  # 6: Warm Apricot
+    "#AB63FA",  # 7: Violet
+]
+
+
+def _hex_to_rgb(hex_color: str) -> list[int]:
+    h = hex_color.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def _color_ramp_from_hex(hex_color: str) -> list[list[int]]:
+    """Build a 6-stop Deck.gl HeatmapLayer color_range radiating in a single cluster's hue."""
+    r, g, b = _hex_to_rgb(hex_color)
+    return [
+        [r, g, b, 30],
+        [r, g, b, 85],
+        [r, g, b, 145],
+        [r, g, b, 200],
+        [min(255, int(r + (255 - r) * 0.35)), min(255, int(g + (255 - g) * 0.35)), min(255, int(b + (255 - b) * 0.35)), 235],
+        [min(255, int(r + (255 - r) * 0.65)), min(255, int(g + (255 - g) * 0.65)), min(255, int(b + (255 - b) * 0.65)), 255],
+    ]
+
+
+@st.cache_data(show_spinner=False)
+def compute_city_pulse(
+    hours_df: pd.DataFrame,
+    cameras_df: pd.DataFrame,
+    poi_df: pd.DataFrame,
+    k: int = 6,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """K-Means zone clustering on dry weekday hourly curves."""
+    from sklearn.cluster import KMeans
+
+    wk = hours_df[(~hours_df["weekend"].astype(bool)) & (~hours_df["wet"].astype(bool))]
+    prof = wk.pivot_table(index="camera_id", columns="hod", values="total", aggfunc="mean")
+    prof = prof.dropna(thresh=13).interpolate(axis=1, limit_direction="both")
+    if prof.empty or len(prof) < k:
+        return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+
+    shape = prof.div(prof.mean(axis=1), axis=0)
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="KMeans is known to have a memory leak")
+        raw = KMeans(n_clusters=int(k), n_init=20, random_state=0).fit_predict(shape)
+
+    # Order clusters consistently: for k=6 match the City Pulse screenshot ordering; otherwise sort by 08:00 peak
+    raw_s = pd.Series(raw, index=shape.index)
+    if int(k) == 6:
+        # Match screenshot ordering: 0(3 cams, AM 2.05), 1(22 cams), 2(40 cams), 3(6 cams, PM 2.08), 4(12 cams), 5(14 cams)
+        p08 = shape[8].groupby(raw_s).mean() if 8 in shape.columns else pd.Series(0.0, index=range(k))
+        p18 = shape[18].groupby(raw_s).mean() if 18 in shape.columns else pd.Series(0.0, index=range(k))
+        cnts = raw_s.value_counts()
+        c_ids = list(cnts.index)
+        c0 = int(p08.idxmax())
+        rem = [c for c in c_ids if c != c0]
+        c3 = int(p18.loc[rem].idxmax())
+        rem = [c for c in rem if c != c3]
+        c2 = int(cnts.loc[rem].idxmax())
+        rem = [c for c in rem if c != c2]
+        c1 = int(cnts.loc[rem].idxmax())
+        rem = [c for c in rem if c != c1]
+        # Between the remaining two (12 vs 14 cams), higher 08:00 peak is cluster 4, lower is cluster 5
+        rem_sorted = sorted(rem, key=lambda c: float(p08.loc[c]), reverse=True)
+        order = [c0, c1, c2, c3] + rem_sorted
+    else:
+        order = list(shape[8].groupby(raw_s).mean().sort_values(ascending=False).index) if 8 in shape.columns else list(range(k))
+    remap = {old: idx for idx, old in enumerate(order)}
+    lab = raw_s.map(remap).rename("cluster")
+
+    # Camera table with cluster, weekday mean volume, coordinates, and names
+    cam_idx = cameras_df.drop_duplicates("camera_id").set_index("camera_id")
+    cam_out = cam_idx.loc[cam_idx.index.intersection(shape.index)].copy()
+    cam_out["cluster"] = lab.reindex(cam_out.index).astype(int)
+    cam_out["mean_total"] = prof.mean(axis=1).reindex(cam_out.index)
+    cam_out["peak_08"] = shape[8].reindex(cam_out.index) if 8 in shape.columns else np.nan
+    cam_out["peak_18"] = shape[18].reindex(cam_out.index) if 18 in shape.columns else np.nan
+    cam_out = cam_out.reset_index()
+
+    # Mean normalized curve per cluster (columns = hod 6..21)
+    curves = shape.groupby(lab).mean()
+    curves.index.name = "cluster"
+
+    # Hour-standardized weekday motorcycle rain effect per cluster
+    wet = hours_df[(~hours_df["weekend"].astype(bool)) & (hours_df["wet"].astype(bool))].copy()
+    wet = wet.merge(lab.reset_index(), on="camera_id", how="inner")
+    hod_weights = wet["hod"].value_counts()
+
+    def _hstd_moto(sub: pd.DataFrame) -> float | None:
+        if sub.empty:
+            return None
+        per = sub.groupby("hod").apply(
+            lambda d: (d["motorcycle"].sum() / d["motorcycle_base"].sum() - 1.0) if d["motorcycle_base"].sum() > 0 else np.nan,
+            include_groups=False,
+        ).dropna()
+        if per.empty:
+            return None
+        w = hod_weights.reindex(per.index).fillna(0.0)
+        return float((per * w).sum() / w.sum()) if w.sum() > 0 else None
+
+    # 500 m OSM POI lift per cluster
+    top_poi_map: dict[int, str] = {}
+    if not poi_df.empty and not cam_out.empty:
+        cos_lat = np.cos(np.radians(13.75))
+        c_lat = cam_out["latitude"].to_numpy()[:, None]
+        c_lon = cam_out["longitude"].to_numpy()[:, None]
+        poi_counts = {}
+        for cat, grp in poi_df.groupby("category"):
+            dy = (c_lat - grp["latitude"].to_numpy()[None, :]) * 111_000.0
+            dx = (c_lon - grp["longitude"].to_numpy()[None, :]) * 111_000.0 * cos_lat
+            poi_counts[cat] = ((dx * dx + dy * dy) < 500.0 ** 2).sum(axis=1)
+        poi_cnt_df = pd.DataFrame(poi_counts, index=cam_out["camera_id"])
+        mean_all = poi_cnt_df.mean()
+        valid_cats = mean_all[mean_all > 0].index
+        if len(valid_cats):
+            lift_df = poi_cnt_df[valid_cats].groupby(cam_out.set_index("camera_id")["cluster"]).mean().div(mean_all[valid_cats], axis=1)
+            for cid, row in lift_df.iterrows():
+                top2 = row.sort_values(ascending=False).head(2)
+                top_poi_map[int(cid)] = ", ".join(f"{cat} ×{val:.2f}" for cat, val in top2.items())
+
+    # Build summary table matching screenshot columns
+    rhythm_names_k3 = {
+        0: "ย่านคนอยู่อาศัย (Residential AM Peak)",
+        1: "ย่านธุรกิจ (Business / Mixed)",
+        2: "ถนนสายหลักขาออก (Evening Gridlock)",
+    }
+    summary_rows = []
+    for cid in range(int(k)):
+        c_sub = cam_out[cam_out["cluster"] == cid]
+        w_sub = wet[wet["cluster"] == cid]
+        eff_val = _hstd_moto(w_sub)
+        summary_rows.append({
+            "cluster": cid,
+            "zone_label": rhythm_names_k3.get(cid, f"Cluster {cid}") if int(k) == 3 else f"Cluster {cid}",
+            "n_cams": int(len(c_sub)),
+            "mean_total": round(float(c_sub["mean_total"].mean()), 1) if not c_sub.empty else 0.0,
+            "peak_08": round(float(curves.loc[cid, 8]), 2) if (cid in curves.index and 8 in curves.columns) else np.nan,
+            "peak_18": round(float(curves.loc[cid, 18]), 2) if (cid in curves.index and 18 in curves.columns) else np.nan,
+            "rain_moto_pct": f"{eff_val * 100:+.0f}%" if eff_val is not None else "—",
+            "wet_cams": int(w_sub["camera_id"].nunique()),
+            "wet_hours": int(len(w_sub)),
+            "top_poi": top_poi_map.get(cid, "—"),
+        })
+    summary_df = pd.DataFrame(summary_rows)
+    return summary_df, curves, cam_out
+
+
+def plot_city_pulse_curves(curves: pd.DataFrame, selected_clusters: list[int], lang: str = "en") -> go.Figure:
+    """Mean hourly normalized traffic shape line chart per cluster (matching City Pulse screenshot)."""
+    fig = go.Figure()
+    for cid in selected_clusters:
+        if cid not in curves.index:
+            continue
+        col_hex = CITY_PULSE_PALETTE[cid % len(CITY_PULSE_PALETTE)]
+        fig.add_trace(
+            go.Scatter(
+                x=list(curves.columns),
+                y=curves.loc[cid].values,
+                mode="lines+markers",
+                name=f"Cluster {cid}" if lang == "en" else f"กลุ่ม {cid}",
+                line=dict(color=col_hex, width=2.8),
+                marker=dict(size=5, color=col_hex),
+                hovertemplate=f"<b>{'Cluster' if lang == 'en' else 'กลุ่ม'} {cid}</b><br>%{{x:02d}}:00 | %{{y:.2f}}x<extra></extra>",
+            )
+        )
+    fig.add_hline(y=1.0, line_dash="dash", line_color="#64748b", line_width=1.0)
+    fig.update_xaxes(
+        title_text=tr("cp_x_hour", lang),
+        tickmode="array",
+        tickvals=list(range(6, 22)),
+    )
+    fig.update_yaxes(title_text=tr("cp_y_ratio", lang), rangemode="tozero")
+    fig.update_layout(
+        height=440,
+        margin=dict(l=16, r=16, t=16, b=40),
+        legend=dict(title="cluster"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+    )
+    return fig
+
+
+def plot_city_pulse_map(
+    cam_out: pd.DataFrame,
+    selected_clusters: list[int],
+    districts_geojson: dict | None = None,
+    lang: str = "en",
+) -> go.Figure:
+    """Cluster-colored camera scatter map (matching City Pulse screenshot) with hoverable districts."""
+    fig = go.Figure()
+    if districts_geojson is not None:
+        add_district_plotly_layer(fig, districts_geojson, lang=lang)
+
+    view = cam_out[cam_out["cluster"].isin(selected_clusters)]
+    for cid in selected_clusters:
+        sub = view[view["cluster"] == cid]
+        if sub.empty:
+            continue
+        col_hex = CITY_PULSE_PALETTE[cid % len(CITY_PULSE_PALETTE)]
+        hovers = [
+            f"<b>Cam #{int(r.camera_id)} — {getattr(r, 'location_th', '') or getattr(r, 'location_en', '')}</b>"
+            f"<br>{'กลุ่ม' if lang == 'th' else 'Cluster'}: <b>#{cid}</b>"
+            f"<br>{'รถเฉลี่ย/เฟรม' if lang == 'th' else 'Mean veh/frame'}: {float(r.mean_total):.1f}"
+            f"<br>08:00: {float(r.peak_08):.2f}x | 18:00: {float(r.peak_18):.2f}x"
+            for r in sub.itertuples(index=False)
+        ]
+        fig.add_trace(
+            go.Scattermap(
+                lat=sub["latitude"],
+                lon=sub["longitude"],
+                mode="markers",
+                name=f"Cluster {cid}" if lang == "en" else f"กลุ่ม {cid}",
+                marker=dict(size=13, color=col_hex, opacity=0.95),
+                text=hovers,
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
+
+    center_lat = float(view["latitude"].mean()) if not view.empty else 13.7563
+    center_lon = float(view["longitude"].mean()) if not view.empty else 100.5018
+    fig.update_layout(
+        map=dict(
+            style="carto-darkmatter",
+            center=dict(lat=center_lat, lon=center_lon),
+            zoom=11.1,
+        ),
+        height=440,
+        margin=dict(l=0, r=0, t=10, b=0),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="left",
+            x=0,
+            bgcolor="rgba(15, 23, 42, 0.80)",
+            font=dict(color="#f8fafc", size=11),
+        ),
+    )
+    return fig
+
+
+def build_city_pulse_multicolor_heatmap(
+    cam_out: pd.DataFrame,
+    selected_clusters: list[int],
+    radius_px: int = 65,
+    districts_geojson: dict | None = None,
+    lang: str = "en",
+) -> pdk.Deck:
+    """Multi-color spatial heatmap with one color-coded PyDeck HeatmapLayer per zone cluster."""
+    layers = []
+    if districts_geojson is not None:
+        layers.append(make_district_pydeck_layer(districts_geojson))
+
+    view = cam_out[cam_out["cluster"].isin(selected_clusters)].copy()
+    for cid in selected_clusters:
+        sub = view[view["cluster"] == cid].copy()
+        if sub.empty:
+            continue
+        hex_col = CITY_PULSE_PALETTE[cid % len(CITY_PULSE_PALETTE)]
+        sub["heat_weight"] = sub["mean_total"].fillna(1.0).astype(float).clip(lower=0.5)
+        layers.append(
+            pdk.Layer(
+                "HeatmapLayer",
+                data=sub,
+                get_position=["longitude", "latitude"],
+                get_weight="heat_weight",
+                color_range=_color_ramp_from_hex(hex_col),
+                radius_pixels=int(radius_px),
+                intensity=1.25,
+                threshold=0.05,
+                opacity=0.72,
+                pickable=False,
+            )
+        )
+
+    # Pickable colored camera dots on top with white border
+    if not view.empty:
+        view["rgb"] = view["cluster"].map(lambda c: _hex_to_rgb(CITY_PULSE_PALETTE[int(c) % len(CITY_PULSE_PALETTE)]) + [240])
+        view["tooltip_title"] = view.apply(
+            lambda r: f"Cam #{int(r['camera_id'])} — {r.get('location_th') or r.get('location_en') or ''}",
+            axis=1,
+        )
+        view["tooltip_body"] = view.apply(
+            lambda r: (
+                f"{'กลุ่มโซน' if lang == 'th' else 'Zone Cluster'}: <b>#{int(r['cluster'])}</b><br/>"
+                f"{'รถเฉลี่ยวันธรรมดา' if lang == 'th' else 'Weekday Mean'}: <b>{float(r['mean_total']):.1f}</b> veh/frame<br/>"
+                f"08:00: {float(r['peak_08']):.2f}x · 18:00: {float(r['peak_18']):.2f}x"
+            ),
+            axis=1,
+        )
+        layers.append(
+            pdk.Layer(
+                "ScatterplotLayer",
+                data=view,
+                get_position=["longitude", "latitude"],
+                get_fill_color="rgb",
+                get_line_color=[255, 255, 255, 230],
+                get_radius=130,
+                radius_min_pixels=5,
+                radius_max_pixels=10,
+                stroked=True,
+                line_width_min_pixels=1.5,
+                pickable=True,
+            )
+        )
+
+    center_lat = float(view["latitude"].mean()) if not view.empty else 13.7563
+    center_lon = float(view["longitude"].mean()) if not view.empty else 100.5018
+    return pdk.Deck(
+        layers=layers,
+        initial_view_state=pdk.ViewState(latitude=center_lat, longitude=center_lon, zoom=11.15, pitch=0),
+        map_style=pdk.map_styles.CARTO_DARK,
+        tooltip={
+            "html": "<b>{tooltip_title}</b><br/>{tooltip_body}",
+            "style": {"backgroundColor": "#122237", "color": "#eef5fa"},
+        },
+    )
+
+
+def build_combined_network_heatmap_fig(
+    G,
+    cent_df: pd.DataFrame,
+    slot_df: pd.DataFrame,
+    veh_col: str,
+    zmax: float,
+    communities: dict[str, int] | None = None,
+    color_by: str = "community",
+    size_by: str = "degree",
+    min_component_size: int = 1,
+    selected_community: int | None = None,
+    show_heatmap: bool = True,
+    show_rain: bool = True,
+    show_network: bool = True,
+    show_edges: bool = True,
+    radius_px: int = 38,
+    opacity: float = 0.82,
+    rain_stations_slot: pd.DataFrame | None = None,
+    districts_geojson: dict | None = None,
+    lang: str = "en",
+) -> go.Figure:
+    """Combine the first-version Plotly Densitymap (Inferno) heatmap, rain indicators, and network overlay."""
+    import networkx as nx
+    from matplotlib import colormaps, colors as mcolors
+    from scipy.stats import rankdata
+
+    fig = go.Figure()
+    if districts_geojson is not None:
+        add_district_plotly_layer(fig, districts_geojson, lang=lang)
+
+    cls_names = CLASS_NAMES_BY_LANG.get(lang, CLASS_NAMES)
+    cls_lbl = cls_names.get(veh_col, veh_col)
+    cb_title = f"{cls_lbl}<br>(คัน/เฟรม)" if lang == "th" else f"{cls_lbl}<br>(veh/frame)"
+
+    # 1. First-version Traffic Density Heatmap (Densitymap, Inferno, fixed zmax)
+    if show_heatmap and not slot_df.empty:
+        fig.add_trace(
+            go.Densitymap(
+                lat=slot_df["latitude"],
+                lon=slot_df["longitude"],
+                z=slot_df[veh_col],
+                radius=int(radius_px),
+                zmin=0.0,
+                zmax=max(float(zmax), 1.0),
+                colorscale="Inferno",
+                opacity=float(opacity),
+                name="ความร้อนปริมาณรถ" if lang == "th" else "Traffic Heat",
+                colorbar=dict(
+                    title=dict(text=cb_title, font=dict(color="#f8fafc", size=11)),
+                    tickfont=dict(color="#f8fafc", size=10),
+                    bgcolor="rgba(15, 23, 42, 0.72)",
+                    len=0.72,
+                    x=0.985,
+                ),
+                hoverinfo="skip",
+            )
+        )
+
+    # 2. Rain Indicator Overlays
+    if show_rain:
+        if not slot_df.empty:
+            wet_cams = slot_df[(slot_df["rain_mm"].fillna(0.0) > 0.0) | (slot_df["wet"].fillna(False).astype(bool))]
+            if not wet_cams.empty:
+                wet_sizes = np.clip(13.0 + wet_cams["rain_mm"].fillna(0.5) * 1.4, 14.0, 32.0)
+                wet_hovers = [
+                    f"<b>🌧️ Cam #{int(r.camera_id)}</b> ({getattr(r, 'location_th', '')})<br>"
+                    f"{'ปริมาณฝน' if lang == 'th' else 'Rain'}: <b>{float(r.rain_mm):.1f} mm/h</b><br>"
+                    f"{cls_lbl}: {float(getattr(r, veh_col)):.2f}"
+                    for r in wet_cams.itertuples(index=False)
+                ]
+                fig.add_trace(
+                    go.Scattermap(
+                        lat=wet_cams["latitude"],
+                        lon=wet_cams["longitude"],
+                        mode="markers",
+                        name="🌧️ กล้องที่มีฝนตก" if lang == "th" else "🌧️ Wet Cameras",
+                        marker=dict(size=wet_sizes, color="rgba(56, 189, 248, 0.85)"),
+                        text=wet_hovers,
+                        hovertemplate="%{text}<extra></extra>",
+                    )
+                )
+        if rain_stations_slot is not None and not rain_stations_slot.empty:
+            st_sizes = np.clip(9.0 + rain_stations_slot["rain_mm"].fillna(0.5) * 1.1, 10.0, 28.0)
+            st_hovers = [
+                f"<b>💧 {r.station}</b> ({r.station_code})<br>"
+                f"{'สถานีวัดฝน กทม.' if lang == 'th' else 'BMA Rain Gauge'}: <b>{float(r.rain_mm):.1f} mm/h</b>"
+                for r in rain_stations_slot.itertuples(index=False)
+            ]
+            fig.add_trace(
+                go.Scattermap(
+                    lat=rain_stations_slot["latitude"],
+                    lon=rain_stations_slot["longitude"],
+                    mode="markers",
+                    name="💧 สถานีวัดฝน กทม. (>0 มม.)" if lang == "th" else "💧 Active BMA Rain Gauges (>0 mm)",
+                    marker=dict(size=st_sizes, color="rgba(99, 102, 241, 0.72)"),
+                    text=st_hovers,
+                    hovertemplate="%{text}<extra></extra>",
+                )
+            )
+
+    # 3. Network Graph Overlay (Edges + Diamond Stations + Circular Cameras)
+    H = G
+    if selected_community is not None and communities:
+        keep = [n for n in G if communities.get(n) == selected_community]
+        H = G.subgraph(keep).copy()
+    elif min_component_size > 1 and len(G):
+        keep = [n for c in nx.connected_components(nv.to_simple_undirected(G)) if len(c) >= min_component_size for n in c]
+        H = G.subgraph(keep).copy()
+
+    if show_network and len(H) > 0:
+        if color_by == "community" and communities:
+            node_color = {n: nv.COMMUNITY_PALETTE[communities.get(n, 0) % len(nv.COMMUNITY_PALETTE)] for n in H}
+        elif color_by == "rain_effect":
+            node_color = {n: nv.EFFECT_HEX.get(H.nodes[n].get("effect_label", ""), "#97c2fc") for n in H}
+        elif color_by in nv.MEASURE_COLUMN:
+            col = nv.MEASURE_COLUMN[color_by]
+            m_map = {r.Node: float(getattr(r, col)) for r in cent_df.itertuples(index=False)}
+            shown = list(H)
+            vals = np.array([m_map[n] for n in shown])
+            ranks = rankdata(vals)
+            frac = (ranks - ranks.min()) / (ranks.max() - ranks.min()) if ranks.max() > ranks.min() else np.full(len(ranks), 0.5)
+            node_color = {n: mcolors.to_hex(colormaps["viridis"](f)) for n, f in zip(shown, frac)}
+        else:
+            node_color = {n: "#38bdf8" for n in H}
+
+        if show_edges:
+            edges_by_color: dict[str, tuple[list, list]] = {}
+            for u, v, _d in H.edges(data=True):
+                ulat, ulon = H.nodes[u].get("lat"), H.nodes[u].get("lon")
+                vlat, vlon = H.nodes[v].get("lat"), H.nodes[v].get("lon")
+                if None in (ulat, ulon, vlat, vlon):
+                    continue
+                cu, cv = node_color.get(u, "#94a3b8"), node_color.get(v, "#94a3b8")
+                e_hex = cu if cu == cv else "#cbd5e1"
+                if e_hex not in edges_by_color:
+                    edges_by_color[e_hex] = ([], [])
+                edges_by_color[e_hex][0].extend([ulat, vlat, None])
+                edges_by_color[e_hex][1].extend([ulon, vlon, None])
+            first_edge = True
+            for e_hex, (elats, elons) in edges_by_color.items():
+                fig.add_trace(
+                    go.Scattermap(
+                        lat=elats,
+                        lon=elons,
+                        mode="lines",
+                        name="เส้นเชื่อมโครงข่าย" if lang == "th" else "Network Edges",
+                        legendgroup="edges",
+                        showlegend=first_edge,
+                        line=dict(width=3.2, color=e_hex),
+                        opacity=0.88,
+                        hoverinfo="skip",
+                    )
+                )
+                first_edge = False
+
+        # Rail stations as geometric diamonds
+        rail_nodes = [n for n in H if H.nodes[n].get("kind") == "rail" and H.nodes[n].get("lat") is not None]
+        if rail_nodes:
+            d_deg = 0.00055
+            first_rail = True
+            for n in rail_nodes:
+                rlat, rlon = H.nodes[n]["lat"], H.nodes[n]["lon"]
+                r_hex = node_color.get(n, "#fbbf24")
+                dark_hex = nv._darken_hex(r_hex, 0.55)
+                comm_txt = f"<br>Community: #{communities[n]}" if communities and n in communities else ""
+                fig.add_trace(
+                    go.Scattermap(
+                        lat=[rlat + d_deg, rlat, rlat - d_deg, rlat, rlat + d_deg],
+                        lon=[rlon, rlon + d_deg, rlon, rlon - d_deg, rlon],
+                        mode="lines",
+                        fill="toself",
+                        fillcolor=dark_hex,
+                        line=dict(width=1.4, color="#ffffff"),
+                        name="◆ สถานีรถไฟฟ้า" if lang == "th" else "◆ BTS / MRT Stations",
+                        legendgroup="rail",
+                        showlegend=first_rail,
+                        text=f"<b>◆ {n}</b>{comm_txt}<br>Connected cameras: {H.degree(n)}",
+                        hoverinfo="text",
+                    )
+                )
+                first_rail = False
+
+        # Camera nodes as bright community circles + white core
+        cam_nodes = [n for n in H if H.nodes[n].get("kind") == "camera" and H.nodes[n].get("lat") is not None]
+        if cam_nodes:
+            slot_lookup = slot_df.set_index("camera_id") if not slot_df.empty else pd.DataFrame()
+            cent_lookup = cent_df.set_index("Node")
+            cam_lats = [H.nodes[n]["lat"] for n in cam_nodes]
+            cam_lons = [H.nodes[n]["lon"] for n in cam_nodes]
+            cam_hovers = []
+            for n in cam_nodes:
+                a = H.nodes[n]
+                cid = int(a["camera_id"])
+                comm_txt = f"<br>Community: #{communities[n]}" if communities and n in communities else ""
+                eff = a.get("effect_pct")
+                eff_txt = f"{eff:+.1f}%" if eff is not None else "n/a"
+                btwn = float(cent_lookup.loc[n, "Betweenness"]) if n in cent_lookup.index else 0.0
+                traf_line = ""
+                if not slot_lookup.empty and cid in slot_lookup.index:
+                    sr = slot_lookup.loc[cid]
+                    if isinstance(sr, pd.DataFrame):
+                        sr = sr.iloc[0]
+                    traf_line = f"<br>{cls_lbl}: <b>{float(sr[veh_col]):.2f}</b> (Total {float(sr['total']):.1f})"
+                cam_hovers.append(
+                    f"<b>● {n} — {a.get('location_th', '')}</b>{comm_txt}"
+                    f"<br>Links: {H.degree(n)} | Betweenness: {btwn:.3f}{traf_line}"
+                    f"<br>Rain effect: {eff_txt}"
+                )
+            fig.add_trace(
+                go.Scattermap(
+                    lat=cam_lats,
+                    lon=cam_lons,
+                    mode="markers",
+                    name="● กล้อง CCTV" if lang == "th" else "● CCTV Cameras",
+                    legendgroup="cameras",
+                    marker=dict(size=13, color=[node_color[n] for n in cam_nodes], opacity=0.96),
+                    text=cam_hovers,
+                    hovertemplate="%{text}<extra></extra>",
+                )
+            )
+            fig.add_trace(
+                go.Scattermap(
+                    lat=cam_lats,
+                    lon=cam_lons,
+                    mode="markers",
+                    name="CCTV Core",
+                    legendgroup="cameras",
+                    showlegend=False,
+                    marker=dict(size=5, color="#ffffff", opacity=0.95),
+                    hoverinfo="skip",
+                )
+            )
+    elif not slot_df.empty:
+        # Subtle hoverable camera dots when network overlay is turned off
+        hovers = [
+            f"<b>Cam #{int(r.camera_id)} — {getattr(r, 'location_th', '') or getattr(r, 'location_en', '')}</b><br>{cls_lbl}: <b>{float(getattr(r, veh_col)):.2f}</b>"
+            for r in slot_df.itertuples(index=False)
+        ]
+        fig.add_trace(
+            go.Scattermap(
+                lat=slot_df["latitude"],
+                lon=slot_df["longitude"],
+                mode="markers",
+                name="กล้อง CCTV" if lang == "th" else "CCTV Cameras",
+                marker=dict(size=7, color="rgba(255, 255, 255, 0.78)"),
+                text=hovers,
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
+
+    lats = [H.nodes[n]["lat"] for n in H if H.nodes[n].get("lat") is not None] if len(H) else []
+    lons = [H.nodes[n]["lon"] for n in H if H.nodes[n].get("lon") is not None] if len(H) else []
+    if not lats and not slot_df.empty:
+        lats = slot_df["latitude"].tolist()
+        lons = slot_df["longitude"].tolist()
+    center_lat = float(np.mean(lats)) if lats else 13.7563
+    center_lon = float(np.mean(lons)) if lons else 100.5018
+    span = max((max(lats) - min(lats)) if len(lats) > 1 else 0.0, (max(lons) - min(lons)) if len(lons) > 1 else 0.0)
+    zoom = 13.4 if span < 0.015 else (12.4 if span < 0.04 else (11.5 if span < 0.10 else 11.15))
+
+    fig.update_layout(
+        map=dict(
+            style="carto-darkmatter",
+            center=dict(lat=center_lat, lon=center_lon),
+            zoom=zoom,
+        ),
+        height=640,
+        margin=dict(l=0, r=0, t=10, b=0),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="left",
+            x=0,
+            bgcolor="rgba(15, 23, 42, 0.82)",
+            font=dict(color="#f8fafc", size=12),
+        ),
+    )
+    return fig
+
+
 def render_dashboard() -> None:
+    if len(UI["en"].get("tabs", [])) != 8 or "net_show_hm" not in UI["en"]:
+        import importlib
+        import DataAnalysis.i18n as _i18n
+        importlib.reload(_i18n)
+        UI.clear()
+        UI.update(_i18n.UI)
+
     if "lang" not in st.session_state:
         st.session_state["lang"] = "en"
     lang = st.session_state["lang"]
@@ -568,7 +1508,8 @@ def render_dashboard() -> None:
             min_wet_slider = st.slider(tr("min_wet", lang), 0, int(cameras["n_wet_hours"].max()), 0)
             heat_choice = st.selectbox(tr("traffy_overlay", lang), list(heat_options.keys()))
             show_rail = st.checkbox(tr("show_rail", lang), value=True)
-            show_districts = st.checkbox(tr("show_dist", lang), value=False)
+            show_districts = st.checkbox(tr("show_dist", lang), value=True)
+            districts_geojson = load_districts_geojson() if show_districts else None
 
         with st.expander(tr("exp_net", lang), expanded=False):
             rail_radius = st.slider(tr("rail_rad", lang), 300, 1500, 800, step=100)
@@ -758,20 +1699,160 @@ def render_dashboard() -> None:
 
         st.subheader(tr("net_spatial_hdr", lang))
         st.caption(tr("net_spatial_cap", lang))
-        if getattr(nv, "SPATIAL_MAP_VERSION", 0) < 5:
-            import importlib
-            importlib.reload(nv)
-        fig_spatial_net = nv.plot_spatial_network_map(
-            G,
-            cent_df,
+
+        hm_base = hours.copy()
+        if exclude_blank_hours:
+            hm_base = hm_base[hm_base["avg_bytes"] >= 3000]
+        cam_geo = cameras[["camera_id", "latitude", "longitude", "location_th", "location_en"]].drop_duplicates("camera_id")
+        hm_base = hm_base.merge(cam_geo, on="camera_id", how="inner").dropna(subset=["latitude", "longitude"])
+        rain_stns = load_rain_stations_hourly()
+
+        avail_dates = sorted(hm_base["date"].unique())
+        all_dates_lbl = tr("hm_all_dates", lang)
+        date_options = [all_dates_lbl] + list(avail_dates)
+
+        def _fmt_date_opt(opt):
+            return all_dates_lbl if opt == all_dates_lbl else pd.Timestamp(opt).strftime("%Y-%m-%d (%a)")
+
+        c_date, c_cls, c_rad, c_op = st.columns([1.8, 1.6, 1.3, 1.2])
+        with c_date:
+            default_date_idx = min(len(date_options) - 1, 5)
+            picked_date = st.selectbox(
+                tr("hm_date", lang),
+                date_options,
+                index=default_date_idx,
+                format_func=_fmt_date_opt,
+                key="hm_date_sel",
+            )
+        with c_cls:
+            hm_veh_cls = st.selectbox(
+                tr("hm_cls", lang),
+                ["total", "car", "motorcycle", "bus", "truck"],
+                index=0,
+                format_func=lambda x: cls_names.get(x, x),
+                key="hm_cls_sel",
+            )
+        with c_rad:
+            hm_radius = st.slider(tr("hm_radius", lang), min_value=18, max_value=64, value=38, step=2, key="hm_rad_sld")
+        with c_op:
+            hm_opacity = st.slider(
+                "ความทึบแสง" if lang == "th" else "Opacity",
+                min_value=0.2, max_value=1.0, value=0.82, step=0.05, key="hm_op_sld",
+            )
+
+        min_h = int(hm_base["hod"].min()) if not hm_base.empty else 6
+        max_h = int(hm_base["hod"].max()) if not hm_base.empty else 21
+        c_hr, c_t1, c_t2, c_t3 = st.columns([2.4, 1.1, 1.2, 1.4])
+        with c_hr:
+            hm_hod = st.slider(
+                tr("hm_hour", lang),
+                min_value=min_h, max_value=max_h, value=min(max(17, min_h), max_h),
+                step=1, format="%02d:00", key="hm_hod_sld",
+            )
+        with c_t1:
+            st.write(""); st.write("")
+            show_hm_layer = st.checkbox(tr("net_show_hm", lang), value=True, key="net_hm_chk")
+        with c_t2:
+            st.write(""); st.write("")
+            hm_show_rain = st.checkbox(tr("hm_rain_toggle", lang), value=True, key="hm_rain_chk")
+        with c_t3:
+            st.write(""); st.write("")
+            show_net_layer = st.checkbox(tr("net_show_net", lang), value=True, key="net_ov_chk")
+
+        if picked_date == all_dates_lbl:
+            day_df = hm_base
+            slot_raw = hm_base[hm_base["hod"] == hm_hod]
+            slot_df = (
+                slot_raw.groupby(["camera_id", "latitude", "longitude", "location_th", "location_en"], as_index=False)
+                .agg(
+                    total=("total", "mean"), car=("car", "mean"), motorcycle=("motorcycle", "mean"),
+                    bus=("bus", "mean"), truck=("truck", "mean"), rain_mm=("rain_mm", "mean"),
+                    wet=("wet", "any"), total_base=("total_base", "mean"),
+                    car_base=("car_base", "mean"), motorcycle_base=("motorcycle_base", "mean"),
+                )
+            )
+            rain_stns_day = rain_stns
+            rain_stns_slot = (
+                rain_stns[rain_stns["hod"] == hm_hod]
+                .groupby(["station_code", "station", "latitude", "longitude"], as_index=False)["rain_mm"]
+                .mean()
+                if not rain_stns.empty else rain_stns
+            )
+        else:
+            day_df = hm_base[hm_base["date"] == picked_date]
+            slot_df = day_df[day_df["hod"] == hm_hod].copy()
+            rain_stns_day = rain_stns[rain_stns["date"] == picked_date] if not rain_stns.empty else rain_stns
+            rain_stns_slot = rain_stns_day[rain_stns_day["hod"] == hm_hod] if not rain_stns_day.empty else rain_stns_day
+
+        if not slot_df.empty:
+            n_wet_cams = int(((slot_df["rain_mm"].fillna(0.0) > 0.0) | (slot_df["wet"].fillna(False).astype(bool))).sum())
+            max_cam_mm = float(slot_df["rain_mm"].fillna(0.0).max())
+            max_stn_mm = float(rain_stns_slot["rain_mm"].max()) if not rain_stns_slot.empty else 0.0
+            peak_mm = max(max_cam_mm, max_stn_mm)
+            n_wet_stns = int(rain_stns_slot["station_code"].nunique()) if not rain_stns_slot.empty else 0
+            mean_v = float(slot_df[hm_veh_cls].mean())
+
+            base_col = f"{hm_veh_cls}_base"
+            delta_str = None
+            if base_col in slot_df.columns and slot_df[base_col].notna().any():
+                b_mean = float(slot_df[base_col].mean())
+                if b_mean > 0:
+                    delta_str = f"{(mean_v - b_mean) / b_mean * 100.0:+.1f}% vs dry base"
+
+            top_row = slot_df.sort_values(hm_veh_cls, ascending=False).iloc[0]
+            top_name = str(top_row["location_th"] or top_row["location_en"] or f"Cam #{int(top_row['camera_id'])}")
+            top_short = top_name[:22] + ("…" if len(top_name) > 22 else "")
+
+            mk1, mk2, mk3, mk4 = st.columns([1.0, 1.3, 1.9, 1.6])
+            mk1.metric(tr("hm_kpi_cams", lang), f"{len(slot_df)} / 100")
+            mk2.metric(tr("hm_kpi_mean", lang, cls=cls_names.get(hm_veh_cls, hm_veh_cls)), f"{mean_v:.2f}", delta=delta_str)
+            if n_wet_cams > 0 or n_wet_stns > 0:
+                rain_status = f"🌧️ {tr('hm_raining', lang, n_wet=n_wet_cams, max_mm=peak_mm)}"
+                rain_sub = f"{n_wet_stns} BMA gauges > 0 mm" if lang == "en" else f"สถานีวัดฝนเปียก {n_wet_stns} แห่ง"
+                mk3.metric(tr("hm_kpi_rain", lang), rain_status, delta=rain_sub, delta_color="inverse")
+            else:
+                mk3.metric(tr("hm_kpi_rain", lang), f"☀️ {tr('hm_dry', lang)}")
+            mk4.metric(
+                tr("hm_kpi_peak", lang),
+                f"{float(top_row[hm_veh_cls]):.1f} veh",
+                delta=f"#{int(top_row['camera_id'])} {top_short}",
+                delta_color="off",
+            )
+
+        zmax_global = float(hm_base[hm_veh_cls].quantile(0.98)) if not hm_base.empty else 25.0
+        fig_combined = build_combined_network_heatmap_fig(
+            G=G,
+            cent_df=cent_df,
+            slot_df=slot_df,
+            veh_col=hm_veh_cls,
+            zmax=zmax_global,
             communities=communities,
-            size_by=net_size_by,
             color_by=net_color_by,
+            size_by=net_size_by,
             min_component_size=net_min_comp,
-            show_edges=net_show_edges,
             selected_community=selected_comm,
+            show_heatmap=show_hm_layer,
+            show_rain=hm_show_rain,
+            show_network=show_net_layer,
+            show_edges=net_show_edges,
+            radius_px=hm_radius,
+            opacity=hm_opacity,
+            rain_stations_slot=rain_stns_slot,
+            districts_geojson=districts_geojson,
+            lang=lang,
         )
-        st.plotly_chart(fig_spatial_net, width="stretch")
+        st.plotly_chart(fig_combined, width="stretch")
+
+        if not day_df.empty:
+            st.subheader(tr("hm_strip_hdr", lang))
+            fig_strip = plot_day_traffic_rain_strip(
+                day_df,
+                veh_col=hm_veh_cls,
+                selected_hod=hm_hod,
+                rain_stations_day=rain_stns_day,
+                lang=lang,
+            )
+            st.plotly_chart(fig_strip, width="stretch")
 
         raw_links = cam_links_df if selected_comm is None else cam_links_df[cam_links_df["Community"] == selected_comm]
         view_links, view_comms = localize_network_tables(raw_links, comm_summary_df, lang)
@@ -1029,6 +2110,101 @@ def render_dashboard() -> None:
                     (g1 if idx % 2 == 0 else g2).image(str(fp), caption=fp.name, width="stretch")
 
         st.caption(tr("audit_footer", lang))
+
+    # ---------------- TAB 8: CITY PULSE & ZONE CLASSIFICATION ----------------
+    with tabs[7]:
+        st.subheader(tr("cp_subhdr", lang))
+        st.caption(tr("cp_cap", lang))
+
+        cp_c1, cp_c2, cp_c3 = st.columns([1.4, 1.4, 2.4])
+        with cp_c1:
+            cp_k = st.slider(tr("cp_k_slider", lang), min_value=2, max_value=8, value=6, step=1, key="cp_k_sld")
+        with cp_c2:
+            cp_rad = st.slider(tr("cp_rad_slider", lang), min_value=30, max_value=120, value=65, step=5, key="cp_rad_sld")
+
+        poi_df = load_osm_poi()
+        cp_hours = hours[hours["avg_bytes"] >= 3000] if exclude_blank_hours else hours
+        summary_df, curves_df, cam_pulse_df = compute_city_pulse(cp_hours, cameras, poi_df, k=cp_k)
+
+        if summary_df.empty:
+            st.warning(tr("hm_empty", lang))
+        else:
+            all_cluster_ids = list(range(cp_k))
+            with cp_c3:
+                picked_clusters = st.multiselect(
+                    tr("cp_filter", lang),
+                    all_cluster_ids,
+                    default=all_cluster_ids,
+                    format_func=lambda c: f"{'กลุ่ม' if lang == 'th' else 'Cluster'} {c}",
+                    key="cp_filter_ms",
+                )
+            if not picked_clusters:
+                picked_clusters = all_cluster_ids
+
+            # 1. Summary Table matching the City Pulse image
+            disp_tbl = summary_df[summary_df["cluster"].isin(picked_clusters)].copy()
+            if lang == "th":
+                cols_map = {
+                    "cluster": "กลุ่ม",
+                    "n_cams": "กล้อง",
+                    "mean_total": "รถ/เฟรม เฉลี่ย",
+                    "peak_08": "พีค 08:00",
+                    "peak_18": "พีค 18:00",
+                    "rain_moto_pct": "ฝน: มอไซค์ (คุมชั่วโมง)",
+                    "wet_cams": "กล้องที่โดนฝน",
+                    "wet_hours": "ชม.ฝน",
+                    "top_poi": "POI เด่น",
+                }
+            else:
+                cols_map = {
+                    "cluster": "Cluster",
+                    "n_cams": "Cameras",
+                    "mean_total": "Mean Veh/Frame",
+                    "peak_08": "Peak 08:00",
+                    "peak_18": "Peak 18:00",
+                    "rain_moto_pct": "Rain: Moto (Hour-Std)",
+                    "wet_cams": "Wet Cameras",
+                    "wet_hours": "Wet Hours",
+                    "top_poi": "Top POIs (500m Lift)",
+                }
+            if cp_k == 3:
+                cols_map = {
+                    "cluster": cols_map["cluster"],
+                    "zone_label": "ชื่อจังหวะโซน" if lang == "th" else "Zone Rhythm",
+                    **{k_: v_ for k_, v_ in cols_map.items() if k_ != "cluster"},
+                }
+            st.dataframe(
+                disp_tbl[list(cols_map.keys())].rename(columns=cols_map),
+                width="stretch",
+                hide_index=True,
+            )
+
+            # 2. Side-by-side: Mean Hourly Curve + Zone Classification Camera Map (from image)
+            left_cp, right_cp = st.columns([1.05, 1.0])
+            with left_cp:
+                st.subheader(tr("cp_curve_hdr", lang))
+                st.plotly_chart(
+                    plot_city_pulse_curves(curves_df, picked_clusters, lang=lang),
+                    width="stretch",
+                )
+            with right_cp:
+                st.subheader(tr("cp_map_hdr", lang))
+                st.plotly_chart(
+                    plot_city_pulse_map(cam_pulse_df, picked_clusters, districts_geojson=districts_geojson, lang=lang),
+                    width="stretch",
+                )
+
+            # 3. Multi-Color Spatial Zone Heatmap (one color-matched GPU HeatmapLayer per cluster)
+            st.subheader(tr("cp_heat_hdr", lang))
+            st.caption(tr("cp_heat_cap", lang))
+            cp_deck = build_city_pulse_multicolor_heatmap(
+                cam_pulse_df,
+                picked_clusters,
+                radius_px=cp_rad,
+                districts_geojson=districts_geojson,
+                lang=lang,
+            )
+            st.pydeck_chart(cp_deck, width="stretch", height=620)
 
 
 if __name__ == "__main__":

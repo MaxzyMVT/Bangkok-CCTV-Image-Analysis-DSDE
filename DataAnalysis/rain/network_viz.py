@@ -514,7 +514,7 @@ def plot_degree_distribution(G: nx.Graph, log_log: bool = False) -> plt.Figure:
     return fig
 
 
-SPATIAL_MAP_VERSION = 5
+SPATIAL_MAP_VERSION = 6
 
 
 def _darken_hex(hex_color: str, factor: float = 0.58) -> str:
@@ -535,6 +535,7 @@ def plot_spatial_network_map(
     min_component_size: int = 1,
     show_edges: bool = True,
     selected_community: Optional[int] = None,
+    districts_geojson: Optional[dict] = None,
 ):
     """Plot the current network graph onto a real Bangkok spatial map matching PyVis colors & shapes."""
     import plotly.graph_objects as go
@@ -551,6 +552,31 @@ def plot_spatial_network_map(
     if len(H) == 0:
         fig.update_layout(height=620, margin=dict(l=0, r=0, t=10, b=0))
         return fig
+
+    # 0. Optional Bangkok district polygons with hover tooltips underneath all network layers
+    if districts_geojson and districts_geojson.get("features"):
+        feats = districts_geojson["features"]
+        locs = [str(f["properties"].get("DISTRICT_CODE", i)) for i, f in enumerate(feats)]
+        hover_txts = [
+            f"<b>{f['properties'].get('tooltip_title', f['properties'].get('DISTRICT_NAME_E', ''))}</b>"
+            f"<br>{f['properties'].get('tooltip_body', '')}"
+            for f in feats
+        ]
+        fig.add_trace(
+            go.Choroplethmap(
+                geojson=districts_geojson,
+                locations=locs,
+                featureidkey="properties.DISTRICT_CODE",
+                z=[1] * len(locs),
+                colorscale=[[0, "rgba(56, 189, 248, 0.08)"], [1, "rgba(56, 189, 248, 0.08)"]],
+                marker_line_color="rgba(148, 163, 184, 0.62)",
+                marker_line_width=1.2,
+                showscale=False,
+                name="Bangkok Districts",
+                text=hover_txts,
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
 
     # Mirror node color palette from render_pyvis_html (applies to BOTH cameras and rail stations)
     node_color: Dict[str, str] = {}
