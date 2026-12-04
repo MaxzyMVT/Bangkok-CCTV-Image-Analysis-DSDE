@@ -20,7 +20,7 @@ The analysis focuses on extracting actionable insights from the unified vehicle 
 - `DataEngineering/cctv_images_metadata.csv`: Initialization seed with spatial and temporal attribution for 61,319 observations.
 - `DataEngineering/vehicle_counts.csv`: Initialization seed of model-inferred counts for *Cars*, *Motorcycles*, *Buses*, and *Trucks*.
 - `Apps/Camera-Map/static/bangkok_rail.geojson`: Geographic alignments of Bangkok rapid transit lines and stations (deduplicated into `lake.silver.transit_stations`).
-- `DataAnalysis/output/`: Generated CSV extracts mirroring the Gold layer for Power BI Desktop (`executive_story.csv`, `city_effect.csv`, `camera_hour.csv`, `camera.csv`, `camera_effect.csv`, `stratified_effects.csv`, `rain_timing.csv`, `shelter_pairs.csv`, `shelter_share.csv`, `denser_share.csv`, `rebound.csv`, `natural_experiment.csv`, `policy_stations.csv`, `flood_areas.csv`, `flood_sensor_hours.csv`, `mealtime.csv`, `ml_metrics.csv`, `ml_feature_importance.csv`, `ml_predictions.csv`, `correlations.csv`).
+- `DataAnalysis/output/`: Generated CSV extracts mirroring the Gold layer for Power BI Desktop (`executive_story.csv`, `city_effect.csv`, `camera_hour.csv`, `camera.csv`, `camera_effect.csv`, `stratified_effects.csv`, `rain_timing.csv`, `shelter_pairs.csv`, `shelter_share.csv`, `denser_share.csv`, `rebound.csv`, `rain_onset.csv`, `class_effect.csv`, `natural_experiment.csv`, `policy_stations.csv`, `flood_areas.csv`, `flood_sensor_hours.csv`, `mealtime.csv`, `ml_metrics.csv`, `ml_feature_importance.csv`, `ml_predictions.csv`, `correlations.csv`).
 
 ## Open the interactive rain and traffic dashboard
 
