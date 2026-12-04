@@ -514,6 +514,9 @@ def plot_degree_distribution(G: nx.Graph, log_log: bool = False) -> plt.Figure:
     return fig
 
 
+SPATIAL_MAP_VERSION = 2
+
+
 def plot_spatial_network_map(
     G: nx.Graph,
     cent_df: pd.DataFrame,
@@ -524,7 +527,7 @@ def plot_spatial_network_map(
     show_edges: bool = True,
     selected_community: Optional[int] = None,
 ):
-    """Plot the current network graph onto a real Bangkok spatial map with clearly visible edges."""
+    """Plot the current network graph onto a real Bangkok spatial map matching PyVis colors & shapes."""
     import plotly.graph_objects as go
 
     H = G
@@ -537,10 +540,10 @@ def plot_spatial_network_map(
 
     fig = go.Figure()
     if len(H) == 0:
-        fig.update_layout(height=580, margin=dict(l=0, r=0, t=10, b=0))
+        fig.update_layout(height=620, margin=dict(l=0, r=0, t=10, b=0))
         return fig
 
-    # Mirror node color palette from render_pyvis_html
+    # Mirror node color palette from render_pyvis_html (applies to BOTH cameras and rail stations)
     node_color: Dict[str, str] = {}
     if color_by == "community" and communities:
         node_color = {n: COMMUNITY_PALETTE[communities.get(n, 0) % len(COMMUNITY_PALETTE)] for n in H}
@@ -566,48 +569,41 @@ def plot_spatial_network_map(
             return 12.0
         return 10.0 + (cent_vals[n] - min_c) * 10.0 / (max_c - min_c)
 
-    # 1. Clearly visible edges (split into Corridor vs Transit so both pop over the map)
+    # 1. Edges colored by their community / node color (grouped by hex color)
     if show_edges:
-        corr_lat, corr_lon = [], []
-        tran_lat, tran_lon = [], []
-        for u, v, d in H.edges(data=True):
+        edges_by_color: Dict[str, Tuple[list, list]] = {}
+        for u, v, _d in H.edges(data=True):
             ulat, ulon = H.nodes[u].get("lat"), H.nodes[u].get("lon")
             vlat, vlon = H.nodes[v].get("lat"), H.nodes[v].get("lon")
             if None in (ulat, ulon, vlat, vlon):
                 continue
-            if d.get("edge_type") == "transit":
-                tran_lat.extend([ulat, vlat, None])
-                tran_lon.extend([ulon, vlon, None])
-            else:
-                corr_lat.extend([ulat, vlat, None])
-                corr_lon.extend([ulon, vlon, None])
+            cu, cv = node_color.get(u, "#94a3b8"), node_color.get(v, "#94a3b8")
+            edge_hex = cu if cu == cv else "#cbd5e1"
+            if edge_hex not in edges_by_color:
+                edges_by_color[edge_hex] = ([], [])
+            edges_by_color[edge_hex][0].extend([ulat, vlat, None])
+            edges_by_color[edge_hex][1].extend([ulon, vlon, None])
 
-        if corr_lat:
+        first_edge = True
+        for edge_hex, (elats, elons) in edges_by_color.items():
             fig.add_trace(
                 go.Scattermap(
-                    lat=corr_lat,
-                    lon=corr_lon,
+                    lat=elats,
+                    lon=elons,
                     mode="lines",
-                    name="Corridor Edge (Cam ↔ Cam)",
-                    line=dict(width=3.2, color="rgba(56, 189, 248, 0.90)"),
+                    name="Graph Edges (by Community)",
+                    legendgroup="edges",
+                    showlegend=first_edge,
+                    line=dict(width=3.4, color=edge_hex),
+                    opacity=0.88,
                     hoverinfo="skip",
                 )
             )
-        if tran_lat:
-            fig.add_trace(
-                go.Scattermap(
-                    lat=tran_lat,
-                    lon=tran_lon,
-                    mode="lines",
-                    name="Transit Edge (Cam ↔ Rail)",
-                    line=dict(width=3.6, color="rgba(251, 191, 36, 0.95)"),
-                    hoverinfo="skip",
-                )
-            )
+            first_edge = False
 
     cent_lookup = cent_df.set_index("Node")
 
-    # 2. Camera nodes
+    # 2. CCTV Camera nodes — circles (●) colored by community / active color_by
     cam_nodes = [n for n in H if H.nodes[n].get("kind") == "camera" and H.nodes[n].get("lat") is not None]
     if cam_nodes:
         cam_hover = []
@@ -618,7 +614,7 @@ def plot_spatial_network_map(
             eff_txt = f"{eff:+.1f}%" if eff is not None else "n/a"
             btwn = float(cent_lookup.loc[n, "Betweenness"]) if n in cent_lookup.index else 0.0
             cam_hover.append(
-                f"<b>{n}</b><br>{a.get('location_th', '')}{comm_txt}"
+                f"<b>● {n}</b><br>{a.get('location_th', '')}{comm_txt}"
                 f"<br>Links: {H.degree(n)} | Betweenness: {btwn:.3f}"
                 f"<br>Rain effect: {eff_txt}"
                 f"<br>Nearest station: {a.get('nearest_station', '—')} ({a.get('nearest_station_m', '?')} m)"
@@ -628,7 +624,8 @@ def plot_spatial_network_map(
                 lat=[H.nodes[n]["lat"] for n in cam_nodes],
                 lon=[H.nodes[n]["lon"] for n in cam_nodes],
                 mode="markers",
-                name="CCTV Cameras",
+                name="● CCTV Cameras",
+                legendgroup="cameras",
                 marker=dict(
                     size=[_marker_size(n) for n in cam_nodes],
                     color=[node_color[n] for n in cam_nodes],
@@ -639,31 +636,49 @@ def plot_spatial_network_map(
             )
         )
 
-    # 3. Rail station nodes
+    # 3. BTS / MRT Station nodes — diamonds (◆) colored by community / active color_by
     rail_nodes = [n for n in H if H.nodes[n].get("kind") == "rail" and H.nodes[n].get("lat") is not None]
     if rail_nodes:
-        rail_hover = []
-        for n in rail_nodes:
-            a = H.nodes[n]
-            comm_txt = f"<br>Community: #{communities[n]}" if communities and n in communities else ""
-            rail_hover.append(
-                f"<b>◆ {n}</b>{comm_txt}<br>Connected cameras: {H.degree(n)}"
-            )
+        # Subtle white outer diamond outline so colored diamonds stand out sharply over dark map
         fig.add_trace(
             go.Scattermap(
                 lat=[H.nodes[n]["lat"] for n in rail_nodes],
                 lon=[H.nodes[n]["lon"] for n in rail_nodes],
-                mode="markers",
-                name="BTS / MRT Stations",
-                marker=dict(
-                    size=14,
-                    color="#fbbf24",
-                    opacity=1.0,
-                ),
-                text=rail_hover,
-                hovertemplate="%{text}<extra></extra>",
+                mode="text",
+                name="◆ BTS / MRT Stations",
+                legendgroup="rail",
+                showlegend=False,
+                text=["◆"] * len(rail_nodes),
+                textfont=dict(size=24, color="#ffffff"),
+                hoverinfo="skip",
             )
         )
+        rails_by_color: Dict[str, list] = {}
+        for n in rail_nodes:
+            rails_by_color.setdefault(node_color.get(n, "#fbbf24"), []).append(n)
+
+        first_rail = True
+        for r_hex, r_list in rails_by_color.items():
+            r_hover = []
+            for n in r_list:
+                comm_txt = f"<br>Community: #{communities[n]}" if communities and n in communities else ""
+                r_hover.append(f"<b>◆ {n}</b>{comm_txt}<br>Connected cameras: {H.degree(n)}")
+            fig.add_trace(
+                go.Scattermap(
+                    lat=[H.nodes[n]["lat"] for n in r_list],
+                    lon=[H.nodes[n]["lon"] for n in r_list],
+                    mode="markers+text",
+                    name="◆ BTS / MRT Stations",
+                    legendgroup="rail",
+                    showlegend=first_rail,
+                    marker=dict(size=14, color=r_hex, opacity=0.01),
+                    text=["◆"] * len(r_list),
+                    textfont=dict(size=20, color=r_hex),
+                    customdata=r_hover,
+                    hovertemplate="%{customdata}<extra></extra>",
+                )
+            )
+            first_rail = False
 
     lats = [H.nodes[n]["lat"] for n in H if H.nodes[n].get("lat") is not None]
     lons = [H.nodes[n]["lon"] for n in H if H.nodes[n].get("lon") is not None]
@@ -686,7 +701,7 @@ def plot_spatial_network_map(
             y=1.01,
             xanchor="left",
             x=0,
-            bgcolor="rgba(15, 23, 42, 0.78)",
+            bgcolor="rgba(15, 23, 42, 0.82)",
             font=dict(color="#f8fafc", size=12),
         ),
     )
