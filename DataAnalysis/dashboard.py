@@ -189,12 +189,12 @@ def plot_ci_forest(df: pd.DataFrame, group_col: str, group_labels: dict[str, str
                    title: str, x_title: str = "Change when raining (%)", lang: str = "en") -> go.Figure:
     """Grouped horizontal 95% CI forest plot with generous non-overlapping margins."""
     fig = go.Figure()
-    color_map = {"total": "#8ad4ad", "car": "#5bd3dd", "motorcycle": "#f7aa58"}
+    color_map = {"total": "#8ad4ad", "car": "#5bd3dd", "motorcycle": "#f7aa58", "bus": "#c792ea", "truck": "#e88fa8"}
     cls_names = CLASS_NAMES_BY_LANG.get(lang, CLASS_NAMES)
     groups = list(dict.fromkeys(df[group_col]))
     val_col = "effect_pct" if "effect_pct" in df.columns else "effect_pct_points"
 
-    for cls in [c for c in ("total", "car", "motorcycle") if c in set(df["cls"])]:
+    for cls in [c for c in ("total", "car", "motorcycle", "bus", "truck") if c in set(df["cls"])]:
         sub = df[df["cls"] == cls].copy()
         sub["group_label"] = sub[group_col].map(lambda x: group_labels.get(x, str(x)))
         custom = []
@@ -622,6 +622,11 @@ def render_dashboard() -> None:
         with c2:
             if not stratified.empty:
                 st.plotly_chart(plot_ci_forest(stratified, "segment", seg_map, tr("ci_title_seg", lang), tr("ci_x", lang), lang=lang), width="stretch")
+        class_eff = gold_table("class_effect")
+        if not class_eff.empty:
+            st.plotly_chart(plot_ci_forest(class_eff, "cls", cls_names, tr("class_title", lang), tr("ci_x", lang), lang=lang),
+                            width="stretch")
+            st.caption(tr("class_note", lang))
         if not timing.empty:
             st.plotly_chart(plot_rain_timing(timing, lang=lang), width="stretch")
         st.warning(tr("timing_warn", lang))
@@ -650,6 +655,12 @@ def render_dashboard() -> None:
             st.info(tr("ts_empty", lang))
 
         rebound = gold_table("rebound")
+        onset = gold_table("rain_onset")
+        if not onset.empty:
+            st.plotly_chart(plot_ci_forest(onset, "offset_h", tr("onset_groups", lang), tr("onset_title", lang),
+                                           tr("onset_x", lang), lang=lang), width="stretch")
+            st.caption(tr("onset_note", lang))
+
         if not rebound.empty:
             st.plotly_chart(plot_rebound(rebound, lang=lang), width="stretch")
 

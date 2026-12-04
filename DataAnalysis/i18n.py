@@ -159,6 +159,11 @@ UI = {
         "ci_title_win": "Rain Effect by Time Window (95% CI)",
         "ci_title_seg": "Subgroup Splits: Weekday/Weekend & Rain Intensity",
         "ci_x": "Change when raining (%)",
+        "class_title": "Rain Effect by Vehicle Class (Buses and Trucks Included)",
+        "class_note": (
+            "Motorcycles drop (−21%) but buses show no clear change (−4%, CI −16% to +12%): bus service does not grow "
+            "to carry riders who stop using motorcycles. Cameras count buses, not passengers. Trucks are too few to read."
+        ),
         "timing_title": "Weekday vs Weekend Rain Exposure by Clock Hour (Overlap only at 16:00–17:00)",
         "timing_warn": (
             "**Why '69 camera-hours (8 clock hours, 16:00–20:00)' matters:** Across Mon–Fri, rain >= 1 mm only occurred during 8 distinct clock-hour timestamps, hitting multiple cameras at once (summing to 69 camera-hour pairs). "
@@ -179,6 +184,14 @@ UI = {
         "rebound_x": "Minutes relative to first dry hour after rain (t = 0)",
         "rebound_y": "Ratio to matched dry baseline (1.0 = normal)",
         "rebound_cls": "Vehicle class",
+        "onset_title": "Before Rain Starts vs the First Rainy Hour",
+        "onset_x": "Change vs matched dry baseline (%)",
+        "onset_groups": {-2: "2 h before rain", -1: "1 h before rain", 0: "First rainy hour"},
+        "onset_note": (
+            "People do not leave ahead of the rain. In the 1–2 dry hours before rain reaches a camera, motorcycles and "
+            "cars stay at their normal level (CIs cross 0); motorcycles fall only once rain is falling (−24%). "
+            "Rain gauges are hourly, so the onset is known to the hour, not the minute."
+        ),
         "outage_info": (
             "**Aug 27 07:00 (and 07:00–08:00) Drop Explanation:** Querying `lake.silver.cctv_frames` shows that on **Aug 27 at 07:21–07:26**, **71 of 73 captured frames** (across cameras like `#11, #18, #26`) have file sizes of **1,402–1,404 bytes**—completely solid-white BMA server outage placeholder images (normal frames are 25–35 KB). "
             "Thus neither YOLO detector failed; the source images were blank. Same 07:00–08:00 outage placeholders occurred across subsets of cameras on Aug 26, 28, 29, 30, and 31. Toggle `Exclude blank-feed placeholder hours` in the sidebar to inspect before vs after."
@@ -320,6 +333,12 @@ UI = {
         "ci_title_win": "ผลกระทบของฝนแยกตามช่วงเวลา (95% CI)",
         "ci_title_seg": "จำแนกตามวันทำงาน/วันหยุด และระดับความแรงของฝน",
         "ci_x": "การเปลี่ยนแปลงเมื่อฝนตก (%)",
+        "class_title": "ผลของฝนแยกตามประเภทรถ (รวมรถเมล์และรถบรรทุก)",
+        "class_note": (
+            "มอเตอร์ไซค์ลดลง (−21%) แต่รถเมล์ไม่เปลี่ยนชัด (−4%, ช่วงความเชื่อมั่น −16% ถึง +12%) "
+            "รถเมล์ไม่ได้เพิ่มมารับคนที่เลิกขี่มอเตอร์ไซค์ กล้องนับได้แค่จำนวนรถเมล์ ไม่ใช่จำนวนผู้โดยสาร "
+            "รถบรรทุกมีน้อยเกินจะสรุป"
+        ),
         "timing_title": "ช่วงเวลาที่ฝนตก: วันทำงาน (16:00–20:00) vs วันหยุด (12:00–17:00) ซ้อนทับเฉพาะ 16:00–17:00 น.",
         "timing_warn": (
             "**ความหมายของ '69 ชม.กล้อง (8 ชม.นาฬิกา, ช่วง 16:00–20:00)':** ในวันจันทร์–ศุกร์ ฝน >= 1 มม. เกิดขึ้นเพียง 8 ชั่วโมงเวลาจริง แต่กระทบหลายกล้องพร้อมกัน (รวม 69 คู่กล้อง-ชั่วโมง) "
@@ -340,6 +359,14 @@ UI = {
         "rebound_x": "นาทีเทียบกับชั่วโมงแรกหลังฝนหยุด (t = 0)",
         "rebound_y": "อัตราส่วนเทียบค่าฐานปกติ (1.0 = ปกติ)",
         "rebound_cls": "ประเภทยานพาหนะ",
+        "onset_title": "ก่อนฝนเริ่มตก เทียบกับชั่วโมงแรกที่ฝนตก",
+        "onset_x": "การเปลี่ยนแปลงเทียบค่าฐานช่วงไม่มีฝน (%)",
+        "onset_groups": {-2: "2 ชม. ก่อนฝนตก", -1: "1 ชม. ก่อนฝนตก", 0: "ชั่วโมงแรกที่ฝนตก"},
+        "onset_note": (
+            "คนไม่หนีฝนล่วงหน้า ใน 1–2 ชั่วโมงก่อนฝนมาถึงกล้อง (ยังไม่มีฝน) มอเตอร์ไซค์และรถยนต์ยังอยู่ระดับปกติ "
+            "(ช่วงความเชื่อมั่นคร่อม 0) มอเตอร์ไซค์ลดลงก็ต่อเมื่อฝนตกจริงแล้ว (−24%) "
+            "ข้อมูลฝนเป็นรายชั่วโมง จึงรู้เวลาฝนเริ่มแค่ระดับชั่วโมง ไม่ใช่นาที"
+        ),
         "outage_info": (
             "**คำอธิบายการตกวูบเวลา 07:00 น. (เช่น 27 ส.ค.):** จากการตรวจสอบตาราง `lake.silver.cctv_frames` พบว่าช่วง **07:21–07:26 น. ของวันที่ 27 ส.ค.** มีภาพมากถึง **71 จาก 73 เฟรม** มีขนาดไฟล์เพียง **1,402–1,404 ไบต์** "
             "(ภาพขาวล้วนจากเซิร์ฟเวอร์ BMA ขัดข้อง ไม่ใช่ความผิดพลาดของโมเดล YOLO) เหตุการณ์ลักษณะเดียวกันยังพบในบางกล้องช่วง 07:00–08:00 น. ของวันอื่น สามารถสลับตัวเลือกกรองภาพเสียได้ที่แถบด้านซ้าย"

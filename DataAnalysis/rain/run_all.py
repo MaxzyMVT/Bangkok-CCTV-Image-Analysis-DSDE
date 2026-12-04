@@ -12,7 +12,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from DataAnalysis.rain import common, effects, policy, prepare, stratified, traffy  # noqa: E402
+from DataAnalysis.rain import common, effects, onset_bus, policy, prepare, stratified, traffy  # noqa: E402
 
 
 def write_tables(tables: dict, out: Path, write_lake: bool = False) -> None:
@@ -53,6 +53,8 @@ def main():
         "denser_share": effects.denser_share(cam_eff, cameras),
         "mealtime": effects.mealtime(ch),
         "rebound": effects.rebound(counts, ch),
+        "rain_onset": onset_bus.rain_onset(ch),
+        "class_effect": onset_bus.class_effect(ch),
         "flood_areas": traffy.flood_area_table(flood_pts),
         "flood_sensor_hours": traffy.flood_sensor_hours(common.load_flood()),
         "policy_stations": policy.policy_stations(cam_eff, ch, cameras, rail),
