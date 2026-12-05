@@ -34,11 +34,12 @@ table rain_timing
 	partition rain_timing_src = m
 		mode: import
 		source =
-			let
-				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCk2P24rDMAxE3/stqrAutuWvMcFxKfSSks1S8ve7CgUXPc2Z0QjN0163/dXhuvyu8KxtevR1qq5+XN6Xdvuox7Ita9vbvdd+ufS21VfbTu/eb/O0AyVQAoYzJ8yF0jAy0P+chTGayuAG5nklVOavfIFy8Iwa8+AcgIIXJUIhy4fRnzMQg/gJFdRsMriAFl9QDGQDK6TjADEWjoNHb/J4wGKShpEg2ucDDcrDyCDiTYaZgp3+ACQ0nJpMAQAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
-				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"day_type", type text}, {"hour", Int64.Type}, {"n_camera_hours", Int64.Type}, {"n_clock_hours", Int64.Type}, {"motorcycle_effect_pct", type number}})
-			in
-				#"Changed Type"
+				let
+					Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCk2P24rDMAxE3/stqrAutuWvMcFxKfSSks1S8ve7CgUXPc2Z0QjN0163/dXhuvyu8KxtevR1qq5+XN6Xdvuox7Ita9vbvdd+ufS21VfbTu/eb/O0AyVQAoYzJ8yF0jAy0P+chTGayuAG5nklVOavfIFy8Iwa8+AcgIIXJUIhy4fRnzMQg/gJFdRsMriAFl9QDGQDK6TjADEWjoNHb/J4wGKShpEg2ucDDcrDyCDiTYaZgp3+ACQ0nJpMAQAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"day_type", type text}, {"hour", Int64.Type}, {"n_camera_hours", Int64.Type}, {"n_clock_hours", Int64.Type}, {"motorcycle_effect_pct", type number}})
+				in
+					#"Changed Type"
 
 		annotation PBI_ResultType = Table
+

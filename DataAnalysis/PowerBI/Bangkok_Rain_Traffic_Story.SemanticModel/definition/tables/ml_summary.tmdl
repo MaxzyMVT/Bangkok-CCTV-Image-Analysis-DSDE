@@ -34,11 +34,12 @@ table ml_summary
 	partition ml_summary_src = m
 		mode: import
 		source =
-			let
-				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCpWQOw7CMBBE+5wiJUhWFP9i3FIANTcwySpYim3JXglxe9ahoYLQTPfeziy6PAOykCZYWHDAcigUosGEbml3D4/3dnQBsmtvrsDiI+zZ1U8zMN5JbSittazvDsp+hy6+4Dm7yUPEY0oFfZyJVmpgouOCV4f8cdfFKYVTylCQUC0FoYIPFeWqCQlTHp/jAn916DstJKVZdxi9RfT+AJFarb1reyPlFvJzAwkGXQV1gqEJL47mQOWQAQAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
-				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"target", type text}, {"model", type text}, {"mae", type number}, {"rmse", type number}, {"r2", type number}})
-			in
-				#"Changed Type"
+				let
+					Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCpWQOw7CMBBE+5wiJUhWFP9i3FIANTcwySpYim3JXglxe9ahoYLQTPfeziy6PAOykCZYWHDAcigUosGEbml3D4/3dnQBsmtvrsDiI+zZ1U8zMN5JbSittazvDsp+hy6+4Dm7yUPEY0oFfZyJVmpgouOCV4f8cdfFKYVTylCQUC0FoYIPFeWqCQlTHp/jAn916DstJKVZdxi9RfT+AJFarb1reyPlFvJzAwkGXQV1gqEJL47mQOWQAQAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"target", type text}, {"model", type text}, {"mae", type number}, {"rmse", type number}, {"r2", type number}})
+				in
+					#"Changed Type"
 
 		annotation PBI_ResultType = Table
+

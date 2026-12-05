@@ -40,11 +40,12 @@ table class_effect
 	partition class_effect_src = m
 		mode: import
 		source =
-			let
-				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCkWOzQqDMBCE74Jvslnczf/TiF3SKtWmxIj07Zv20J5mYL5hRtYd0vWapI5PqSDLuObzI/Nym+ExyrSlMu3NnamOcz7K3ndbrrnIS9YEigeMgbgZj4YdKDKo42AgGuCo+06m0kJkY1ro0AwmACN57X/I5dhBtRp9+xZdiBqIMLJ2P6iWQ+5AGNxgv7McLGiNLpL9Q7lOKyiLOlgCFdB5bkronf9fegPOuX7B9QAAAA==", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=6, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
-				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"cls", type text}, {"effect_pct", type number}, {"ci_low", type number}, {"ci_high", type number}, {"n_cameras", Int64.Type}, {"n_wet_hours", Int64.Type}})
-			in
-				#"Changed Type"
+				let
+					Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCkWOzQqDMBCE74Jvslnczf/TiF3SKtWmxIj07Zv20J5mYL5hRtYd0vWapI5PqSDLuObzI/Nym+ExyrSlMu3NnamOcz7K3ndbrrnIS9YEigeMgbgZj4YdKDKo42AgGuCo+06m0kJkY1ro0AwmACN57X/I5dhBtRp9+xZdiBqIMLJ2P6iWQ+5AGNxgv7McLGiNLpL9Q7lOKyiLOlgCFdB5bkronf9fegPOuX7B9QAAAA==", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=6, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"cls", type text}, {"effect_pct", type number}, {"ci_low", type number}, {"ci_high", type number}, {"n_cameras", Int64.Type}, {"n_wet_hours", Int64.Type}})
+				in
+					#"Changed Type"
 
 		annotation PBI_ResultType = Table
+

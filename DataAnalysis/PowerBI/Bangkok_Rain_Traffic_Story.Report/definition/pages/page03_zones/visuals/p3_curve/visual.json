@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "p3_curve",
   "position": {
     "x": 24,
     "y": 78,
-    "z": 2,
+    "z": 1000,
     "height": 356,
     "width": 660,
-    "tabOrder": 2
+    "tabOrder": 1000
   },
   "visual": {
     "visualType": "lineChart",
@@ -32,6 +32,24 @@
             }
           ]
         },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zone_curves"
+                    }
+                  },
+                  "Property": "zone_name"
+                }
+              },
+              "queryRef": "zone_curves.zone_name",
+              "nativeQueryRef": "zone_name"
+            }
+          ]
+        },
         "Y": {
           "projections": [
             {
@@ -52,24 +70,6 @@
               },
               "queryRef": "Avg(zone_curves.ratio_to_mean)",
               "nativeQueryRef": "ratio_to_mean"
-            }
-          ]
-        },
-        "Series": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "zone_curves"
-                    }
-                  },
-                  "Property": "zone_name"
-                }
-              },
-              "queryRef": "zone_curves.zone_name",
-              "nativeQueryRef": "zone_name"
             }
           ]
         }

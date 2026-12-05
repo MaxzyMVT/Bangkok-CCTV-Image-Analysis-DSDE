@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "p4_nat",
   "position": {
     "x": 24,
     "y": 78,
-    "z": 2,
+    "z": 1000,
     "height": 292,
     "width": 608,
-    "tabOrder": 2
+    "tabOrder": 1000
   },
   "visual": {
     "visualType": "clusteredColumnChart",

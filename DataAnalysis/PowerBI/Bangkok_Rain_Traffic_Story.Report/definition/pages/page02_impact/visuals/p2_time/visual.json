@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "p2_time",
   "position": {
     "x": 24,
     "y": 396,
-    "z": 4,
+    "z": 3000,
     "height": 300,
     "width": 608,
-    "tabOrder": 4
+    "tabOrder": 3000
   },
   "visual": {
     "visualType": "clusteredColumnChart",
@@ -32,6 +32,24 @@
             }
           ]
         },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rain_timing"
+                    }
+                  },
+                  "Property": "day_type"
+                }
+              },
+              "queryRef": "rain_timing.day_type",
+              "nativeQueryRef": "day_type"
+            }
+          ]
+        },
         "Y": {
           "projections": [
             {
@@ -52,24 +70,6 @@
               },
               "queryRef": "Avg(rain_timing.n_camera_hours)",
               "nativeQueryRef": "n_camera_hours"
-            }
-          ]
-        },
-        "Series": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "rain_timing"
-                    }
-                  },
-                  "Property": "day_type"
-                }
-              },
-              "queryRef": "rain_timing.day_type",
-              "nativeQueryRef": "day_type"
             }
           ]
         }

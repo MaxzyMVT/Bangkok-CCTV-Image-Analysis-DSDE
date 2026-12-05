@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "p2_onset",
   "position": {
     "x": 648,
     "y": 78,
-    "z": 3,
+    "z": 2000,
     "height": 304,
     "width": 608,
-    "tabOrder": 3
+    "tabOrder": 2000
   },
   "visual": {
     "visualType": "clusteredColumnChart",
@@ -32,6 +32,24 @@
             }
           ]
         },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rain_onset"
+                    }
+                  },
+                  "Property": "cls"
+                }
+              },
+              "queryRef": "rain_onset.cls",
+              "nativeQueryRef": "cls"
+            }
+          ]
+        },
         "Y": {
           "projections": [
             {
@@ -52,24 +70,6 @@
               },
               "queryRef": "Avg(rain_onset.effect_pct)",
               "nativeQueryRef": "effect_pct"
-            }
-          ]
-        },
-        "Series": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "rain_onset"
-                    }
-                  },
-                  "Property": "cls"
-                }
-              },
-              "queryRef": "rain_onset.cls",
-              "nativeQueryRef": "cls"
             }
           ]
         }

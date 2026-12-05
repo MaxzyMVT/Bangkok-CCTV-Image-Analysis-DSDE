@@ -37,11 +37,12 @@ table executive_story
 	partition executive_story_src = m
 		mode: import
 		source =
-			let
-				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCkWQy27bMBBF9/6KCwMqbJhi9ITtpF44bdEEtWA37gPtpmCkUUVEEgUObaP++lLNohsSJId35hx2NPzqjWC/i4ZU1eqeBJ11RX1Jk1jEEu+0+3PxF3jsBlU6URhnGGESyyjALEwjmQewJ27mYpqsU1zIobF8i1LZsU4mgYAzTrUIc5kFd6isGdBox1AObhP5lCTzL3M5nSQikdiZUrX6ShUKU/l/x0bXTnz3wdaoirGIE5mvMfiEsYmYHlVHYWNOFm83KV46OGKHWZyPkwjEywSD0pbnt0hCPwyy8NIQteAx2bdNRfpKisOpZcJX+6x6/DQ9sXgiHn04PRJkywBnxr2+erRVIFJ8CgtSPeM6FmOBPIrQ4bB/9Aq4MdahHXHgrB74lb0z7OQkE5lEscPBGlPjDb5p1qbH56140Ow+3uMp2URyleIGo3NEcpmLH/vdPo4ZxfYDYrnOMEv8MuLO75CvV3huVf9yU1tzpR619WIYljpzpkpOcpFLHDtlXfgPdls635LFl+I9amOpVF7bAnVL3nWleVCubMR0W1U+478Fbqh1NJp9IRowmFaXBHaqrqkSGCyF/vCbYP0X9nr/ArrkA45oAgAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
-				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"step_no", Int64.Type}, {"step", type text}, {"headline", type text}, {"evidence", type text}})
-			in
-				#"Changed Type"
+				let
+					Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCkWQy27bMBBF9/6KCwMqbJhi9ITtpF44bdEEtWA37gPtpmCkUUVEEgUObaP++lLNohsSJId35hx2NPzqjWC/i4ZU1eqeBJ11RX1Jk1jEEu+0+3PxF3jsBlU6URhnGGESyyjALEwjmQewJ27mYpqsU1zIobF8i1LZsU4mgYAzTrUIc5kFd6isGdBox1AObhP5lCTzL3M5nSQikdiZUrX6ShUKU/l/x0bXTnz3wdaoirGIE5mvMfiEsYmYHlVHYWNOFm83KV46OGKHWZyPkwjEywSD0pbnt0hCPwyy8NIQteAx2bdNRfpKisOpZcJX+6x6/DQ9sXgiHn04PRJkywBnxr2+erRVIFJ8CgtSPeM6FmOBPIrQ4bB/9Aq4MdahHXHgrB74lb0z7OQkE5lEscPBGlPjDb5p1qbH56140Ow+3uMp2URyleIGo3NEcpmLH/vdPo4ZxfYDYrnOMEv8MuLO75CvV3huVf9yU1tzpR619WIYljpzpkpOcpFLHDtlXfgPdls635LFl+I9amOpVF7bAnVL3nWleVCubMR0W1U+478Fbqh1NJp9IRowmFaXBHaqrqkSGCyF/vCbYP0X9nr/ArrkA45oAgAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"step_no", Int64.Type}, {"step", type text}, {"headline", type text}, {"evidence", type text}})
+				in
+					#"Changed Type"
 
 		annotation PBI_ResultType = Table
+

@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "p2_strat",
   "position": {
     "x": 648,
     "y": 396,
-    "z": 5,
+    "z": 4000,
     "height": 300,
     "width": 608,
-    "tabOrder": 5
+    "tabOrder": 4000
   },
   "visual": {
     "visualType": "clusteredBarChart",
@@ -32,6 +32,24 @@
             }
           ]
         },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "stratified_effects"
+                    }
+                  },
+                  "Property": "cls"
+                }
+              },
+              "queryRef": "stratified_effects.cls",
+              "nativeQueryRef": "cls"
+            }
+          ]
+        },
         "Y": {
           "projections": [
             {
@@ -52,24 +70,6 @@
               },
               "queryRef": "Avg(stratified_effects.effect_pct)",
               "nativeQueryRef": "effect_pct"
-            }
-          ]
-        },
-        "Series": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "stratified_effects"
-                    }
-                  },
-                  "Property": "cls"
-                }
-              },
-              "queryRef": "stratified_effects.cls",
-              "nativeQueryRef": "cls"
             }
           ]
         }

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "Bangkok_Rain_Traffic_Story"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "4dbd1ce5-a969-4500-b7c2-41bc041a93e9"
+  }
+}

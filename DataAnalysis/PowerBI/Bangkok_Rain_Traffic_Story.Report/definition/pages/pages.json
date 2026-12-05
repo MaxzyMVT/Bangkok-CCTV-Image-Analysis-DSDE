@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.0.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json",
   "pageOrder": [
     "page01_summary",
     "page02_impact",
@@ -8,5 +8,5 @@
     "page05_ml",
     "page06_action"
   ],
-  "activePageName": "page01_summary"
+  "activePageName": "page05_ml"
 }

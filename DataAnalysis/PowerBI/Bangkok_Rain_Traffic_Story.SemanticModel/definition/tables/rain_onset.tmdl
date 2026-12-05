@@ -46,11 +46,12 @@ table rain_onset
 	partition rain_onset_src = m
 		mode: import
 		source =
-			let
-				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACClXPS2rEMAyA4X2hN5GFXn6dJgTjTAYydUlSSm9fO4sZZmUtPv3IbVmOek4rlO2Auiy1nNN3OaHcp639jme931b4msr8qPt89GltP/vx+eEEHu1se/krWwVHGAIbOI+kHEAxJw2QDTjzhcu8A2PIXgf2TBkMJXl5IX4rKhr7DC6jStBeZLZ04UgXHkVCzRbBMUYvCQQtiD0RvQXF0ChKLxOmQNy3IvIYuhfV4UfTCRL34/tfUuyeMUd9mn9KzCZAMgEAAA==", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=7, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
-				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"offset_h", Int64.Type}, {"cls", type text}, {"effect_pct", type number}, {"ci_low", type number}, {"ci_high", type number}, {"n_cameras", Int64.Type}, {"n_hours", Int64.Type}})
-			in
-				#"Changed Type"
+				let
+					Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACClXPS2rEMAyA4X2hN5GFXn6dJgTjTAYydUlSSm9fO4sZZmUtPv3IbVmOek4rlO2Auiy1nNN3OaHcp639jme931b4msr8qPt89GltP/vx+eEEHu1se/krWwVHGAIbOI+kHEAxJw2QDTjzhcu8A2PIXgf2TBkMJXl5IX4rKhr7DC6jStBeZLZ04UgXHkVCzRbBMUYvCQQtiD0RvQXF0ChKLxOmQNy3IvIYuhfV4UfTCRL34/tfUuyeMUd9mn9KzCZAMgEAAA==", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=7, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"offset_h", Int64.Type}, {"cls", type text}, {"effect_pct", type number}, {"ci_low", type number}, {"ci_high", type number}, {"n_cameras", Int64.Type}, {"n_hours", Int64.Type}})
+				in
+					#"Changed Type"
 
 		annotation PBI_ResultType = Table
+

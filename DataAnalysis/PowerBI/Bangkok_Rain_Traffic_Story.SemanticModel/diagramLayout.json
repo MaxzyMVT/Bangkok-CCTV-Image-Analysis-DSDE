@@ -1,0 +1,308 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 0,
+            "y": 0
+          },
+          "nodeIndex": "camera",
+          "nodeLineageTag": "1bab74ab-fd7d-5060-a7fc-d98fe5f854aa",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 284,
+            "y": 38
+          },
+          "nodeIndex": "camera_effect",
+          "nodeLineageTag": "46bf8a96-91e4-57e5-af7b-2a9b391c9b56",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 568,
+            "y": 0
+          },
+          "nodeIndex": "camera_hour",
+          "nodeLineageTag": "6e58947c-8f2c-5ae8-814f-97fa0a2ec52b",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 852,
+            "y": 0
+          },
+          "nodeIndex": "camera_summary",
+          "nodeLineageTag": "4ba46731-c405-52b5-9d1f-b0a776b91e99",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1136,
+            "y": 0
+          },
+          "nodeIndex": "city_effect",
+          "nodeLineageTag": "186b75c2-ff56-56c6-a4a8-f7da01c41836",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1420,
+            "y": 38
+          },
+          "nodeIndex": "class_effect",
+          "nodeLineageTag": "082da68f-1a57-5a42-b45f-386b7181cf6d",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1704,
+            "y": 38
+          },
+          "nodeIndex": "correlations",
+          "nodeLineageTag": "512c4cdf-da63-51c4-beb4-f6f9c7d3f9df",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1988,
+            "y": 14
+          },
+          "nodeIndex": "denser_share",
+          "nodeLineageTag": "35add463-a310-50e1-a286-978e0c653789",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 2272,
+            "y": 26
+          },
+          "nodeIndex": "executive_story",
+          "nodeLineageTag": "50cb9e0e-4618-5b3a-8ec1-6a66426bc51b",
+          "size": {
+            "height": 248,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 2556,
+            "y": 50
+          },
+          "nodeIndex": "flood_sensor_hours",
+          "nodeLineageTag": "e6422dfa-6f56-5da2-8aa4-ecacbdfe528a",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 2840,
+            "y": 62
+          },
+          "nodeIndex": "ml_feature_importance",
+          "nodeLineageTag": "8e45048b-f586-509f-a87f-2e88dda194a5",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 3124,
+            "y": 0
+          },
+          "nodeIndex": "ml_metrics",
+          "nodeLineageTag": "7b70f45d-29e0-57ec-bd5a-3f2213dd6d59",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 3408,
+            "y": 50
+          },
+          "nodeIndex": "ml_summary",
+          "nodeLineageTag": "7d626198-0e0a-558b-8a52-87920ec46e90",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 3692,
+            "y": 38
+          },
+          "nodeIndex": "natural_experiment",
+          "nodeLineageTag": "e036bc48-1df8-5719-b98b-3d5ea2111261",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 3976,
+            "y": 26
+          },
+          "nodeIndex": "rain_onset",
+          "nodeLineageTag": "efec32cf-e813-56bb-ab17-97476a5a0228",
+          "size": {
+            "height": 248,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 4260,
+            "y": 50
+          },
+          "nodeIndex": "rain_timing",
+          "nodeLineageTag": "d79eb785-3116-5e72-8e78-f8fe963a2634",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 4544,
+            "y": 62
+          },
+          "nodeIndex": "rebound",
+          "nodeLineageTag": "0a16b554-75cd-5743-9ba0-ea691f0c2022",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 4828,
+            "y": 14
+          },
+          "nodeIndex": "stratified_effects",
+          "nodeLineageTag": "3e11b019-797a-51f6-b882-a485fb28088e",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 5112,
+            "y": 38
+          },
+          "nodeIndex": "top_cameras",
+          "nodeLineageTag": "f2091c68-6acc-54a5-872b-fe31abe330e3",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 5396,
+            "y": 0
+          },
+          "nodeIndex": "ui_lang",
+          "nodeLineageTag": "f2e90d5d-54c6-5593-9fc4-5cff5a3e22f5",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 5680,
+            "y": 74
+          },
+          "nodeIndex": "zone_curves",
+          "nodeLineageTag": "2229f3c0-d6a8-5e63-9ed7-7880a054cb9e",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 5964,
+            "y": 0
+          },
+          "nodeIndex": "zone_summary",
+          "nodeLineageTag": "741312a2-ed7b-5320-8db2-092fd2f9ace9",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

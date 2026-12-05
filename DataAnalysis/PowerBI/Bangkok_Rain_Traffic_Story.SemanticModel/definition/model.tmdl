@@ -4,9 +4,12 @@ model Model
 	sourceQueryCulture: en-US
 	dataAccessOptions
 		fastCombine
-	annotation PBI_QueryOrder = ["ui_lang", "city_effect", "class_effect", "rain_onset", "zone_summary", "zone_curves", "stratified_effects", "rain_timing", "natural_experiment", "rebound", "camera", "camera_effect", "camera_summary", "top_cameras", "camera_hour", "denser_share", "flood_sensor_hours", "ml_metrics", "ml_summary", "ml_feature_importance", "correlations", "executive_story"]
-	annotation __PBI_TimeIntelligenceEnabled = 0
-	annotation PBI_ProTooling = ["DevMode"]
+
+annotation PBI_QueryOrder = ["ui_lang", "city_effect", "class_effect", "rain_onset", "zone_summary", "zone_curves", "stratified_effects", "rain_timing", "natural_experiment", "rebound", "camera", "camera_effect", "camera_summary", "top_cameras", "camera_hour", "denser_share", "flood_sensor_hours", "ml_metrics", "ml_summary", "ml_feature_importance", "correlations", "executive_story"]
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_ProTooling = ["DevMode"]
 
 ref table ui_lang
 ref table city_effect
@@ -30,3 +33,4 @@ ref table ml_summary
 ref table ml_feature_importance
 ref table correlations
 ref table executive_story
+

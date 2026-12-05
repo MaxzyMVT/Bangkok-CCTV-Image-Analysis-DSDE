@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "p4_reb",
   "position": {
     "x": 716,
     "y": 384,
-    "z": 5,
+    "z": 4000,
     "height": 312,
     "width": 540,
-    "tabOrder": 5
+    "tabOrder": 4000
   },
   "visual": {
     "visualType": "lineChart",
@@ -32,6 +32,24 @@
             }
           ]
         },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rebound"
+                    }
+                  },
+                  "Property": "cls"
+                }
+              },
+              "queryRef": "rebound.cls",
+              "nativeQueryRef": "cls"
+            }
+          ]
+        },
         "Y": {
           "projections": [
             {
@@ -52,24 +70,6 @@
               },
               "queryRef": "Avg(rebound.ratio)",
               "nativeQueryRef": "ratio"
-            }
-          ]
-        },
-        "Series": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "rebound"
-                    }
-                  },
-                  "Property": "cls"
-                }
-              },
-              "queryRef": "rebound.cls",
-              "nativeQueryRef": "cls"
             }
           ]
         }

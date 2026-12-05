@@ -64,11 +64,12 @@ table zone_summary
 	partition zone_summary_src = m
 		mode: import
 		source =
-			let
-				Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCmWPwW6EIBCG7z4F8dQmIxXBFY/b+6abvgBhVxrJKhjAdrNP30HTNE0vzAww35f/4Z1RdoBHrk7PBq54BB1hNtqpTzOqj5CvF6NvqpZ7ZRKCtk7NPnm1XBN8maRwMW7N6NcQIflFLd5G1db1XDBglLybaAfjktUTeTqeyBlZz9C2IGmP75xDTfsOKtFR/N8DF1DG6+j9RO6MNgLIZY0qIjnPjAGZdbiZtE11WTTQUPK6RutMjOSFnOzdDJnCkJvZEjZM1UjKAfexLzHIhEydrHebpgUy+rjYpHctz5pp75uy4MApeVvTxa9uIMeQTNjynH/ySOhoTiLRS/sWKiYwjsi+f7K2+YWLw19xfSiLb1LCDtSfAQAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=10, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
-				#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"zone_id", Int64.Type}, {"zone_name", type text}, {"cameras", Int64.Type}, {"mean_veh_frame", type number}, {"peak_08", type number}, {"peak_18", type number}, {"rain_moto_pct", type number}, {"wet_cams", Int64.Type}, {"wet_hours", Int64.Type}, {"top_pois_500m", type text}})
-			in
-				#"Changed Type"
+				let
+					Source = Csv.Document(Binary.Decompress(Binary.FromText("H4sIAAAAAAACCmWPwW6EIBCG7z4F8dQmIxXBFY/b+6abvgBhVxrJKhjAdrNP30HTNE0vzAww35f/4Z1RdoBHrk7PBq54BB1hNtqpTzOqj5CvF6NvqpZ7ZRKCtk7NPnm1XBN8maRwMW7N6NcQIflFLd5G1db1XDBglLybaAfjktUTeTqeyBlZz9C2IGmP75xDTfsOKtFR/N8DF1DG6+j9RO6MNgLIZY0qIjnPjAGZdbiZtE11WTTQUPK6RutMjOSFnOzdDJnCkJvZEjZM1UjKAfexLzHIhEydrHebpgUy+rjYpHctz5pp75uy4MApeVvTxa9uIMeQTNjynH/ySOhoTiLRS/sWKiYwjsi+f7K2+YWLw19xfSiLb1LCDtSfAQAA", BinaryEncoding.Base64), Compression.GZip), [Delimiter=",", Columns=10, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"zone_id", Int64.Type}, {"zone_name", type text}, {"cameras", Int64.Type}, {"mean_veh_frame", type number}, {"peak_08", type number}, {"peak_18", type number}, {"rain_moto_pct", type number}, {"wet_cams", Int64.Type}, {"wet_hours", Int64.Type}, {"top_pois_500m", type text}})
+				in
+					#"Changed Type"
 
 		annotation PBI_ResultType = Table
+
