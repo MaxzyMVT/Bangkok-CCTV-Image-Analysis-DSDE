@@ -55,8 +55,7 @@ python DataAnalysis/rain/ml_model.py
 ### 4. Launch Applications & Dashboards
 | Interface | Command | URL / Access |
 | :--- | :--- | :--- |
-| **Unified Web Hub** | `python Apps/main.py` | [`/`](http://localhost:8080/) Map · [`/inspect`](http://localhost:8080/inspect) YOLO · [`/lakehouse`](http://localhost:8080/lakehouse) SQL · [`/insights`](http://localhost:8080/insights) Rain Story |
-| **Insights-Only Mode** | `python Apps/main.py --insights-only` | [`http://localhost:8080/insights`](http://localhost:8080/insights) (no GPU/CV startup needed) |
+| **Unified Web Hub** | `python Apps/main.py` | [`/`](http://localhost:8080/) Map · [`/inspect`](http://localhost:8080/inspect) YOLO · [`/lakehouse`](http://localhost:8080/lakehouse) SQL |
 | **Streamlit Analytics** | `streamlit run DataAnalysis/dashboard.py` | [`http://localhost:8501`](http://localhost:8501) (Plotly, Tall PyDeck Map, PyVis Network, ML Simulator) |
 | **Power BI Report** | Open `DataAnalysis/PowerBI/Bangkok_Rain_Traffic_Story.pbip` | Power BI Desktop ([setup guide](DataAnalysis/PowerBI/README.md)) |
 
@@ -99,9 +98,9 @@ flowchart TD
     end
 
     subgraph Serving ["4. Web Hub, Interactive Analytics & BI"]
-        GL & SL --> W["Unified Server (Apps/main.py): Map (/), Detect (/inspect), Lakehouse (/lakehouse), Insights (/insights)"]
+        GL & SL --> W["Unified Server (Apps/main.py): Map (/), Detect (/inspect), Lakehouse (/lakehouse)"]
         GL & SL --> ST["Streamlit App (DataAnalysis/dashboard.py): Plotly, Tall PyDeck Map, PyVis Network, ML Simulator"]
-        GL --> BI["Power BI Project (DataAnalysis/PowerBI/*.pbip): 5-Page Business Intelligence Report"]
+        GL --> BI["Power BI Project (DataAnalysis/PowerBI/*.pbip): 6-Page Business Intelligence Report"]
     end
 ```
 
@@ -112,12 +111,11 @@ flowchart TD
 ```text
 Bangkok-CCTV-Image-Analysis-DSDE/
 ├── Apps/                                  # Unified Multi-App Web Server (:8080)
-│   ├── main.py                            # Combined HTTP server (/ , /inspect, /lakehouse, /insights)
+│   ├── main.py                            # Combined HTTP server (/ , /inspect, /lakehouse)
 │   ├── README.md                          # Web applications & API documentation
 │   ├── Camera-Map/                        # Interactive Leaflet GIS map (/)
 │   ├── Detection-Classification/          # YOLO11s single & 16-grid control room (/inspect)
-│   ├── Lakehouse-Viewer/                  # PyDuckLake catalog browser & SQL workbench (/lakehouse)
-│   └── Traffic-Insights/                  # Rain telemetry & mobility findings dashboard (/insights)
+│   └── Lakehouse-Viewer/                  # PyDuckLake catalog browser & SQL workbench (/lakehouse)
 ├── DataEngineering/                       # ETL, Labeling, Quality & PyDuckLake Pipeline
 │   ├── README.md                          # Lakehouse Bronze/Silver/Gold schema guide
 │   ├── lakehouse_pipeline.py              # PyDuckLake orchestrator & shared query_lake / write_lake_table API

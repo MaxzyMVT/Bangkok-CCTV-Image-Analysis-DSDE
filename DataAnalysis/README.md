@@ -16,7 +16,7 @@ The analysis focuses on extracting actionable insights from the unified vehicle 
 
 ## 📊 Primary Data Sources
 
-- **PyDuckLake Lakehouse (`DataEngineering/lakehouse/bkk_cctv.ducklake`)**: Live runtime store queried by `DataAnalysis/dashboard.py` and `Apps/Traffic-Insights/app.py` (Silver vehicle counts, transit stations, and Gold rain/ML/correlation tables).
+- **PyDuckLake Lakehouse (`DataEngineering/lakehouse/bkk_cctv.ducklake`)**: Live runtime store queried by `DataAnalysis/dashboard.py` (Silver vehicle counts, transit stations, and Gold rain/ML/correlation tables).
 - `DataEngineering/cctv_images_metadata.csv`: Initialization seed with spatial and temporal attribution for 61,319 observations.
 - `DataEngineering/vehicle_counts.csv`: Initialization seed of model-inferred counts for *Cars*, *Motorcycles*, *Buses*, and *Trucks*.
 - `Apps/Camera-Map/static/bangkok_rail.geojson`: Geographic alignments of Bangkok rapid transit lines and stations (deduplicated into `lake.silver.transit_stations`).
